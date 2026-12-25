@@ -1,0 +1,2053 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style><title>WalkLens</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<script src="vendor/leaflet/leaflet.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: resident = phone column (max 560px) with MyJalan-style bottom tabs; admin = wide console (max 1100px) with top tabs. Map + video player are shared components. */
+:root{
+  --bg:#F7F4F4; --surface:#FFFFFF; --sunk:#F1ECEC; --line:#E8E1E2;
+  --fg:#1E1416; --muted:#5E5256; --faint:#76696D;
+  --brand:#D42A3B; --brand-ink:#FFFFFF; --brand-soft:#FDECEE;
+  --accent:#D42A3B; --accent-soft:#FDECEE;
+  --danger:#B42318; --danger-soft:#FCE5E2; --warn:#975700; --warn-soft:#FBEFD6; --ok:#1E7A4C; --ok-soft:#DDF1E5;
+  --road:#C6CEC9; --road-main:#B3BCB7; --block:#DCE3DF; --map:#EEF2EE; --park:#CFE5C8; --water:#BFDDEA; --rail:#5B4BB5; --you:#1D6FD8; --unpaved:#DCCDB0;
+  --font:"Plus Jakarta Sans",ui-sans-serif,system-ui,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --r:20px; --ease:cubic-bezier(.2,.7,.2,1);
+}
+/* Light is the default; dark applies only when the viewer explicitly picks it. */
+@media not all{:root{
+  --bg:#151011; --surface:#1F1719; --sunk:#291F21; --line:#3A2E31;
+  --fg:#F5EDEE; --muted:#BDADB0; --faint:#A29397;
+  --brand:#FF5A68; --brand-ink:#2A0709; --brand-soft:#3B1A1F;
+  --accent:#FF5A68; --accent-soft:#3B1A1F;
+  --danger:#F2867B; --danger-soft:#3A1C19; --warn:#E9B45C; --warn-soft:#352914; --ok:#6BCB95; --ok-soft:#17321F;
+  --road:#3A4946; --road-main:#4A5B57; --block:#24312F; --map:#1A2523; --park:#1F3A27; --water:#1E3A48; --rail:#9D90F0; --you:#5EA2FF; --unpaved:#3B3426; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#151011; --surface:#1F1719; --sunk:#291F21; --line:#3A2E31;
+  --fg:#F5EDEE; --muted:#BDADB0; --faint:#A29397;
+  --brand:#FF5A68; --brand-ink:#2A0709; --brand-soft:#3B1A1F;
+  --accent:#FF5A68; --accent-soft:#3B1A1F;
+  --danger:#F2867B; --danger-soft:#3A1C19; --warn:#E9B45C; --warn-soft:#352914; --ok:#6BCB95; --ok-soft:#17321F;
+  --road:#3A4946; --road-main:#4A5B57; --block:#24312F; --map:#1A2523; --park:#1F3A27; --water:#1E3A48; --rail:#9D90F0; --you:#5EA2FF; --unpaved:#3B3426; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.5}
+h1,h2,h3{margin:0;text-wrap:balance;line-height:1.2}
+h1{font-size:1.5rem;font-weight:800} h2{font-size:1.15rem;font-weight:800} h3{font-size:1rem;font-weight:700}
+p{margin:0}
+.muted{color:var(--muted)} .faint{color:var(--faint);font-size:.85rem}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.wrap{margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap.res{max-width:560px} .wrap.adm{max-width:1100px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:.55rem .95rem;font-weight:700;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{border-color:var(--brand)}
+.btn.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.btn.accent{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.sm{min-height:34px;padding:.3rem .7rem;font-size:.85rem}
+.btn.ghost{background:transparent}
+.btn.block{width:100%}
+input[type=text],input[type=search],input[type=password],input[type=number],input[type=time],select,textarea{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:.55rem .75rem;min-height:42px;width:100%}
+textarea{min-height:90px;resize:vertical}
+label{font-weight:600;font-size:.9rem}
+
+/* chrome */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-row{display:flex;align-items:center;gap:12px;padding-block:10px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.1rem;letter-spacing:-.01em}
+.logo-mark{width:28px;height:28px;border-radius:8px;background:var(--brand);display:grid;place-items:center;flex:none}
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.85rem;flex-wrap:wrap}
+.role-pill{background:var(--brand-soft);color:var(--brand);font-weight:800;padding:.2rem .6rem;border-radius:999px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
+.tabs{display:flex;gap:2px;overflow-x:auto}
+.tab{border:0;background:none;padding:.6rem .8rem;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tab[aria-current="page"]{color:var(--brand);border-bottom-color:var(--brand)}
+.count{background:var(--accent);color:#fff;border-radius:999px;font-size:.72rem;padding:0 .45rem;line-height:1.5}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.bnav-in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.bnav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;font-size:.75rem;font-weight:700;color:var(--faint);position:relative}
+.bnav button[aria-current="page"]{color:var(--brand)}
+.bnav .dot{position:absolute;top:6px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:var(--accent)}
+main{padding-block:20px 48px;display:flex;flex-direction:column;gap:16px}
+main.res{padding-bottom:110px}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.grid2>*{min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.kpi .n{font-size:1.7rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi .l{font-size:.82rem;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:.74rem;font-weight:700;padding:.12rem .5rem;border-radius:999px;white-space:nowrap}
+.c-danger{background:var(--danger-soft);color:var(--danger)} .c-warn{background:var(--warn-soft);color:var(--warn)}
+.c-ok{background:var(--ok-soft);color:var(--ok)} .c-brand{background:var(--brand-soft);color:var(--brand)}
+.c-neutral{background:var(--sunk);color:var(--muted)} .c-accent{background:var(--accent-soft);color:var(--accent)}
+.list{display:flex;flex-direction:column;gap:10px}
+.route-card{display:flex;gap:14px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);text-align:left;width:100%}
+.route-card:hover{border-color:var(--brand)}
+.score{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.2rem;flex:none;font-variant-numeric:tabular-nums}
+.hz{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.hz:last-child{border-bottom:0}
+.num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:.8rem}
+.hz-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.hz-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{text-align:left;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:.84rem;color:var(--muted);background:var(--sunk);border-radius:10px;padding:10px 12px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:.6rem 1rem;border-radius:10px;font-weight:600;z-index:20;max-width:calc(100% - 32px)}
+
+/* forms (MyJalan-style cards) */
+.fcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px}
+.locrow{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.locrow input{border:0;border-radius:0;min-width:0;flex:1}
+.locrow button{border:0;background:var(--brand);color:var(--brand-ink);width:52px;display:grid;place-items:center}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center;background:var(--sunk)}
+.steps{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.step{display:flex;gap:8px;align-items:center;font-size:.9rem;color:var(--faint)}
+.step.on{color:var(--fg);font-weight:600} .step.done{color:var(--ok)}
+.bar{height:8px;background:var(--sunk);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--brand);width:0;transition:width .4s}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px;font-weight:600;cursor:pointer}
+.seg input{margin-top:3px;accent-color:var(--brand)}
+
+/* map */
+.mapbox{position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--map)}
+.mapbox.tall{aspect-ratio:1/1} .mapbox.wide{aspect-ratio:16/9} .mapbox.mini{aspect-ratio:16/10}
+.mapcanvas,.mapcanvas svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.mapcanvas svg{cursor:grab}
+.m-top{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-direction:column;gap:8px;z-index:2;pointer-events:none}
+.m-top>*{pointer-events:auto}
+.msearch{position:relative}
+.msearch input{padding-left:36px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.msearch svg{position:absolute;left:11px;top:50%;transform:translateY(-50%)}
+.mresults{position:absolute;left:0;right:0;top:46px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.mresults button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-bottom:1px solid var(--line)}
+.mresults button:hover{background:var(--sunk)}
+.layers{display:flex;gap:6px;flex-wrap:wrap}
+.layer{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:.3rem .7rem;font-weight:700;font-size:.82rem;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.layer[aria-pressed="false"]{opacity:.55}
+.layer i{width:10px;height:10px;border-radius:50%;display:block}
+.m-ctl{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.m-ctl button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:1.3rem;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.m-ctl button.loc{background:var(--brand);border-color:var(--brand)}
+.m-badge{position:absolute;left:10px;bottom:10px;z-index:2;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:.2rem .6rem;font-size:.72rem;color:var(--muted)}
+.sheet{display:flex;flex-direction:column;gap:10px}
+
+/* player */
+.player{display:flex;flex-direction:column;gap:8px}
+.screen{position:relative;aspect-ratio:16/9;background:#0E1513;border-radius:var(--r);overflow:hidden}
+.screen.portrait{aspect-ratio:9/16;width:min(100%,340px);margin:0 auto}
+.screen svg,.screen video{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+.ovl{position:absolute;inset:0;pointer-events:none}
+.aibox{position:absolute;border:3px solid #FF5A4E;border-radius:6px;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.aibox.w{border-color:#FFB020}
+.aibox span{position:absolute;left:-3px;bottom:100%;margin-bottom:4px;background:#FF5A4E;color:#fff;font-size:.72rem;font-weight:800;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.aibox.w span{background:#FFB020;color:#2A1A00}
+.aibox.r span{left:auto;right:-3px}
+.pbar{display:flex;align-items:center;gap:10px}
+.pbar .pp svg{pointer-events:none}
+.pbar .pp{width:42px;height:42px;border-radius:50%;border:0;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;flex:none}
+.ptrack{position:relative;flex:1;height:34px}
+.ptrack input{position:absolute;inset:0;width:100%;margin:0;accent-color:var(--brand);height:34px}
+.mark{position:absolute;top:-6px;width:14px;height:14px;border-radius:50%;border:2px solid var(--surface);transform:translateX(-50%);padding:0;z-index:1}
+.ptime{font-family:var(--mono);font-size:.82rem;color:var(--muted);white-space:nowrap}
+.jumps{display:flex;gap:6px;flex-wrap:wrap}
+
+/* login, before/after, misc */
+.login{padding-block:40px;display:grid;place-items:center}
+.login-card{max-width:520px;width:100%;display:flex;flex-direction:column;gap:16px}
+.acct{display:flex;gap:14px;align-items:center;padding:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);text-align:left;width:100%}
+.acct:hover{border-color:var(--brand)}
+.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none}
+.ba{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.ba figure{margin:0;display:flex;flex-direction:column;gap:6px}
+.ba figcaption{font-size:.78rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ba svg{width:100%;height:auto;border-radius:8px}
+.persona{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.persona input{width:18px;height:18px;accent-color:var(--brand);margin-top:2px}
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.field{display:flex;flex-direction:column;gap:4px}
+.bars-h{display:flex;flex-direction:column;gap:8px}
+.bh{display:grid;grid-template-columns:minmax(90px,170px) 1fr 36px;gap:10px;align-items:center;font-size:.88rem;width:100%}
+.bh .track{height:14px;background:var(--sunk);border-radius:4px;overflow:hidden}
+.bh .track i{display:block;height:100%;border-radius:4px}
+.bh>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero{background:var(--brand);color:var(--brand-ink);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:10px}
+.hero .btn{align-self:flex-start;background:var(--brand-ink);color:var(--brand);border-color:var(--brand-ink)}
+.mini3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mini3 .kpi .n{font-size:1.4rem}
+/* ---- red and white refresh: soft cards, floating pill nav, gentle motion ---- */
+body{background-image:radial-gradient(70% 320px at 50% -60px,color-mix(in srgb,var(--brand) 11%,transparent),transparent);background-repeat:no-repeat}
+h1{font-size:1.7rem;letter-spacing:-.025em} h2{letter-spacing:-.015em}
+body::before{background:var(--bg)}
+.top{background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.logo-mark{width:32px;height:32px;border-radius:11px;background:linear-gradient(135deg,#EC4656,#B81D2E);color:#fff!important;box-shadow:0 6px 14px -6px rgba(212,42,59,.7)}
+.role-pill{background:var(--brand-soft);color:var(--brand)}
+
+.btn{border-radius:14px;min-height:46px;transition:transform .18s var(--ease),box-shadow .25s,background .2s,border-color .2s}
+.btn:hover{transform:translateY(-1px)} .btn:active{transform:scale(.97)}
+.btn.sm{min-height:36px;border-radius:12px}
+.btn.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+.btn.primary,.btn.accent{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);box-shadow:0 8px 18px -8px color-mix(in srgb,var(--brand) 75%,transparent)}
+input[type=text],input[type=search],input[type=password],input[type=number],input[type=time],select,textarea{border-radius:14px;min-height:46px;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+
+.panel,.kpi,.fcard,.route-card,.acct,.persona{border-color:transparent;box-shadow:0 1px 2px rgba(60,15,22,.05),0 10px 28px -14px rgba(60,15,22,.18)}
+.route-card,.acct{transition:transform .22s var(--ease),box-shadow .25s}
+.route-card:hover,.acct:hover{transform:translateY(-2px);box-shadow:0 14px 30px -14px rgba(212,42,59,.35)}
+.kpi{padding:16px 18px}
+.score{box-shadow:inset 0 0 0 3px rgba(255,255,255,.55)}
+.chip{padding:.18rem .6rem}
+.note{border-radius:14px}
+.mapbox,.screen{border-radius:20px}
+.layer{transition:opacity .2s,transform .15s} .layer:active{transform:scale(.95)}
+.m-ctl button{transition:transform .15s} .m-ctl button:active{transform:scale(.92)}
+.locrow{border-radius:14px}
+.seg label{border-radius:14px;transition:border-color .2s,background .2s}
+.seg label:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+
+.hero{position:relative;overflow:hidden;color:#fff;background:linear-gradient(140deg,#E5404F 0%,#C42033 55%,#A3162A 100%);padding:22px;gap:12px;box-shadow:0 18px 34px -18px rgba(196,32,51,.7)}
+.hero::after{content:"";position:absolute;right:-50px;top:-60px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.12)}
+.hero::before{content:"";position:absolute;right:40px;bottom:-70px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.08)}
+.hero>*{position:relative;z-index:1}
+.hero p{max-width:34ch;opacity:.92}
+.hero .btn{background:#fff;color:#B81D2E;border-color:#fff;box-shadow:0 8px 18px -8px rgba(0,0,0,.35)}
+
+/* admin tabs become pills */
+.tabs{gap:6px;padding-bottom:10px}
+.tab{border:0;border-radius:999px;padding:.45rem .95rem;transition:background .2s,color .2s}
+.tab:hover{background:var(--sunk)}
+.tab[aria-current="page"]{background:var(--brand);color:var(--brand-ink)}
+.tab[aria-current="page"] .count{background:#fff;color:#B81D2E}
+
+/* floating pill bottom nav: icon circles, active one shows its label */
+.bnav{background:none;border:0;padding:0 max(16px,env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.bnav-in{display:flex;justify-content:center;gap:6px;width:fit-content;max-width:100%;padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-radius:999px;box-shadow:0 14px 34px -10px rgba(60,15,22,.3);pointer-events:auto;max-width:420px}
+.bnav button{flex-direction:row;justify-content:center;font-size:0;gap:0;width:44px;height:44px;flex:none;padding:0;border-radius:999px;background:var(--sunk);color:var(--muted);transition:background .2s,transform .15s}
+.bnav button:active{transform:scale(.92)}
+.bnav button[aria-current="page"]{background:var(--brand);color:var(--brand-ink);animation:navpop .35s var(--ease)}
+.bnav .dot{top:9px;left:auto;right:11px;border:2px solid var(--surface)}
+.toast{width:max-content;top:calc(9px + env(safe-area-inset-top,0px));min-height:40px;display:flex;align-items:center;justify-content:center;bottom:auto;border-radius:14px;z-index:2500;text-align:center;box-shadow:0 10px 24px -10px rgba(0,0,0,.4)}
+main.res{padding-bottom:120px}
+
+/* photography: stills from the real walk video */
+img{display:block}
+.hero.photo{min-height:200px;justify-content:flex-end;background:linear-gradient(180deg,rgba(150,18,36,.35) 0%,rgba(150,18,36,.88) 78%),var(--img) center 35%/cover;background-color:#B81D2E}
+.hero.photo::before,.hero.photo::after{display:none}
+.rthumb{position:relative;flex:none;width:92px;height:122px;border-radius:18px;overflow:hidden;background:#222}
+.rthumb img,.rthumb video{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.rthumb .score{position:absolute;right:5px;top:5px;width:32px;height:32px;font-size:.82rem;box-shadow:0 2px 6px rgba(0,0,0,.25);border:2px solid #fff}
+.rthumb .play{position:absolute;left:5px;bottom:5px;display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:.7rem;font-weight:700;color:#fff;background:rgba(20,10,12,.6);backdrop-filter:blur(4px);padding:3px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+.rthumb .play svg{width:9px;height:9px}
+.hscroll{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 12px;margin-inline:-2px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.rcard{flex:none;width:148px;scroll-snap-align:start;display:flex;flex-direction:column;gap:3px;text-align:left;border:0;background:var(--surface);border-radius:18px;padding:8px 8px 12px;box-shadow:0 1px 2px rgba(60,15,22,.05),0 10px 26px -14px rgba(60,15,22,.22);transition:transform .22s var(--ease)}
+.rcard:hover{transform:translateY(-2px)}
+.rcard strong{padding:6px 4px 0;font-size:.9rem;line-height:1.25}
+.rcard .faint{padding:0 4px;font-size:.78rem}
+.rcard-img{position:relative;display:block;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--sunk)}
+.rcard-img img,.rcard-img video{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.rcard-img.blank{background:linear-gradient(160deg,var(--sunk),color-mix(in srgb,var(--line) 80%,var(--sunk)))}
+.rcard-img .play{position:absolute;left:6px;bottom:6px;display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:.7rem;font-weight:700;color:#fff;background:rgba(20,10,12,.6);padding:3px 8px;border-radius:999px}
+.rcard-img .play svg{width:9px;height:9px}
+.rcard-img.blank .play{background:rgba(20,10,12,.35)}
+.rcard-img .chip{position:absolute;left:6px;top:6px;backdrop-filter:blur(4px)}
+main>*{min-width:0}
+.pcard{flex:none;width:224px;scroll-snap-align:start;display:flex;flex-direction:column;gap:3px;text-align:left;border:0;background:var(--surface);border-radius:20px;padding:8px 8px 14px;box-shadow:0 1px 2px rgba(60,15,22,.05),0 10px 26px -14px rgba(60,15,22,.22);transition:transform .22s var(--ease)}
+.pcard:hover{transform:translateY(-2px)}
+.pcard.big{width:100%}
+.pcard strong{padding:8px 6px 0;line-height:1.3}
+.pcard .faint{padding:0 6px}
+.pvid{position:relative;display:block;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:#222}
+.pcard.big .pvid{aspect-ratio:16/10}
+.pvid video{width:100%;height:100%;object-fit:cover;object-position:center 45%;pointer-events:none}
+.pvid.blank{background:linear-gradient(160deg,var(--sunk),color-mix(in srgb,var(--line) 80%,var(--sunk)))}
+.pvid .play{position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:.72rem;font-weight:700;color:#fff;background:rgba(20,10,12,.6);backdrop-filter:blur(4px);padding:3px 9px;border-radius:999px;font-variant-numeric:tabular-nums}
+.pvid.blank .play{background:rgba(20,10,12,.35)}
+.pvid .play svg{width:9px;height:9px}
+.pvid .score{position:absolute;right:8px;top:8px;width:36px;height:36px;font-size:.9rem;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.sample-box{width:min(100%,280px);aspect-ratio:9/16;margin:0 auto}
+.hz-img{float:right;width:84px;height:84px;object-fit:cover;object-position:center 60%;border-radius:14px;margin:0 0 8px 12px}
+.hz-actions{clear:both}
+.sheet-img{width:100%;height:170px;object-fit:cover;object-position:center 62%;border-radius:14px}
+.tbl-img{float:left;width:52px;height:52px;object-fit:cover;object-position:center 60%;border-radius:10px;margin:0 10px 0 0}
+.collage{display:grid;grid-template-columns:1.2fr 1fr 1fr;grid-template-rows:100%;gap:8px;height:190px;flex:none}
+.collage img{width:100%;height:100%;min-height:0;object-fit:cover;border-radius:18px;box-shadow:0 10px 24px -14px rgba(60,15,22,.45)}
+.collage img:nth-child(2){margin-top:22px;height:calc(100% - 22px)}
+.collage img:nth-child(3){margin-top:-0px}
+
+/* navigate */
+.kbtn{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.navform{display:flex;flex-direction:column;gap:10px}
+.navform .swap{align-self:flex-start}
+.modes{display:flex;gap:6px;flex-wrap:wrap}
+.mchip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:.35rem .8rem;font-weight:700;font-size:.82rem;color:var(--muted);transition:background .2s,color .2s,border-color .2s}
+.mchip[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+.arrive{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.arrive .field{width:150px}
+.ncards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ncards.one{grid-template-columns:1fr}
+.ncard{background:var(--surface);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0;box-shadow:0 1px 2px rgba(60,15,22,.05),0 10px 28px -14px rgba(60,15,22,.18);border:2px solid transparent}
+.ncard.safest{border-color:var(--ok)}
+.ncard-top{display:flex;justify-content:space-between;align-items:center}
+.ncard .score{width:40px;height:40px;font-size:.95rem}
+.eta{font-size:.9rem;color:var(--muted)} .eta b{font-size:1.8rem;color:var(--fg);font-weight:800}
+.nstats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0}
+.nstats div{min-width:0} .nstats dt{font-size:.68rem;color:var(--faint);text-transform:uppercase;letter-spacing:.04em} .nstats dd{margin:0;font-weight:800;font-variant-numeric:tabular-nums;font-size:.9rem}
+.why{font-weight:600;font-size:.88rem;line-height:1.35}
+.ncard-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.transit{display:flex;flex-direction:column;gap:8px}
+.trow{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center}
+.trow .faint{grid-column:2/4}
+/* phones: keep Fastest and Safest side by side by stacking what is inside each card */
+@media (max-width:440px){.ncard{padding:10px;gap:5px}.nstats{grid-template-columns:1fr}.nstats div{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+  .ncard-act .btn{flex:1 1 100%}.buddy{flex-direction:column;align-items:stretch;text-align:left}.eta b{font-size:1.5rem}.why{font-size:.82rem}}
+
+/* walk session */
+.walkhead{display:flex;flex-direction:column;gap:8px}
+.wstats,.sumgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.sumgrid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.up{display:flex;gap:10px;align-items:flex-start}
+.up .chip{flex:none;font-variant-numeric:tabular-nums}
+.est{font-size:.68rem;font-weight:700;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+.kpi.good .n{color:var(--ok)} .kpi.pts .n{color:var(--brand)}
+.done{display:flex;flex-direction:column;gap:6px}
+.week .mini3>div .n{font-size:1.25rem;font-weight:800}
+.week .mini3>div .l{font-size:.78rem;color:var(--muted)}
+.week{display:flex;flex-direction:column;gap:12px}
+.settings{display:flex;flex-direction:column;gap:8px}
+
+/* community feed */
+.rep{background:var(--surface);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 2px rgba(60,15,22,.05),0 10px 28px -14px rgba(60,15,22,.18)}
+.rep-head{display:flex;gap:12px;align-items:flex-start}
+.rep-head img{flex:none;width:92px;height:92px;border-radius:14px;object-fit:cover;object-position:center 60%}
+.rep h3{margin:4px 0 2px}
+.tl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);position:relative}
+.tl::before{content:"";position:absolute;left:10%;right:10%;top:6px;height:2px;background:var(--line)}
+.tl li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;position:relative;min-width:0}
+.tl .dot{width:14px;height:14px;border-radius:50%;background:var(--surface);border:2px solid var(--line)}
+.tl li.done .dot{background:var(--ok);border-color:var(--ok)}
+.tl li.now .dot{background:var(--brand);border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.tl-l{font-size:.66rem;font-weight:700;line-height:1.15;color:var(--muted)}
+.tl li.now .tl-l{color:var(--brand)}
+.tl-d{font-size:.64rem;color:var(--faint);font-variant-numeric:tabular-nums;min-height:1em}
+.react{display:flex;gap:6px;flex-wrap:wrap}
+.rbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:.35rem .75rem;font-weight:700;font-size:.8rem;color:var(--fg);min-height:36px}
+.rbtn b{font-variant-numeric:tabular-nums;color:var(--muted)}
+.rbtn[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+.rbtn[aria-pressed="true"] b{color:var(--brand)}
+.rbtn svg{width:12px;height:12px}
+.cmts{display:flex;flex-direction:column;gap:8px;background:var(--sunk);border-radius:14px;padding:10px 12px;font-size:.88rem}
+.cmt-form{display:flex;gap:6px} .cmt-form input{flex:1;min-width:0}
+
+/* snap */
+.hero .btn.ghost-light{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.55);box-shadow:none}
+.hero{flex-wrap:wrap} .hero>.btn{align-self:flex-start}
+.snap-drop{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.snap-samples{display:flex;gap:8px}
+.snap-sample{border:2px solid transparent;border-radius:14px;padding:0;overflow:hidden;width:76px;height:100px;background:var(--sunk)}
+.snap-sample:hover,.snap-sample:focus-visible{border-color:var(--brand)}
+.snap-sample img{width:100%;height:100%;object-fit:cover}
+.snap-res{display:flex;flex-direction:column;gap:10px}
+.snap-img{width:100%;max-height:300px;object-fit:cover;border-radius:14px}
+.snapdl{margin:0;display:grid;gap:8px} .snapdl dt{font-size:.72rem;color:var(--faint);text-transform:uppercase;letter-spacing:.05em} .snapdl dd{margin:0;font-weight:700}
+@keyframes indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.bar>i.indet{width:40%;animation:indet 1.1s ease-in-out infinite}
+
+/* rewards and safety */
+.ptsbox{gap:2px}.ptsbox .big{font-size:2.6rem;font-weight:800;line-height:1.1}
+.voucher{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.voucher:last-child{border-bottom:0}
+.code{margin-top:4px;font-size:.85rem;color:var(--ok);font-weight:700}
+.earn{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.earn:last-child{border-bottom:0}
+.earn .pos{color:var(--ok)} .earn .neg{color:var(--danger)}
+.btn[disabled]{opacity:.55;cursor:not-allowed;transform:none}
+.buddy{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.8rem;font-weight:600;background:var(--sunk);border-radius:12px;padding:6px 6px 6px 10px}
+.alert-line{font-size:.8rem;font-weight:700;color:var(--danger)}
+.livealert{display:flex;flex-direction:column;gap:6px;align-items:flex-start;background:var(--danger-soft);border-radius:var(--r);padding:14px;color:var(--fg)}
+.share.on{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.safe{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.safe blockquote{margin:0;padding:10px 12px;border-radius:14px;background:var(--sunk);font-weight:600}
+
+/* fixes: location fields, record tab, points pill, status lines */
+.locin{display:flex;gap:6px}.locin input{flex:1;min-width:0}
+.pinbtn{flex:none;width:46px;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--brand);display:grid;place-items:center}
+.pinbtn[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.pickwrap{display:flex;flex-direction:column;gap:8px}
+.bnav-in{align-items:center}
+.ptspill{display:inline-flex;align-items:center;gap:5px;border:0;background:var(--brand-soft);color:var(--brand);border-radius:999px;padding:.3rem .7rem;font-weight:700;font-size:.82rem}
+.ptspill svg{width:16px;height:16px}
+.hz-status{font-size:.86rem;margin:6px 0 4px}
+.hz .tl{margin:4px 0 2px}
+.fixline{font-size:.78rem;color:var(--muted)}
+
+/* report sheet */
+.repsheet{position:fixed;inset:0;z-index:30;background:rgba(30,10,14,.45);display:flex;align-items:flex-end;justify-content:center;animation:fadein .2s ease}
+.sheetpanel{background:var(--surface);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:10px;animation:sheetup .28s var(--ease)}
+.sheetopt{display:flex;gap:14px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:14px;transition:border-color .2s,background .2s}
+.sheetopt:hover,.sheetopt:focus-visible{border-color:var(--brand);background:var(--brand-soft)}
+.sico{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--brand);color:var(--brand-ink)}
+@keyframes sheetup{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+
+/* snap location */
+.walkpick{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.wopt{display:flex;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 12px;width:100%;transition:border-color .2s,background .2s}
+.wopt[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft)}
+.wopt.other{margin-top:4px;border-style:dashed}
+.where .btn{align-self:flex-start;margin-top:6px}
+.flabel{font-weight:600;font-size:.9rem}
+.where{display:flex;flex-direction:column;gap:2px;border-radius:14px;padding:10px 12px;font-size:.88rem}
+.where.on{background:var(--ok-soft)} .where.off{background:var(--warn-soft)}
+.where-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.where-act svg{width:16px;height:16px}
+
+/* photo zoom */
+.rep-head img,.hz-img,.sheet-img,.tbl-img,.snap-img{cursor:zoom-in}
+.zoom{position:fixed;inset:0;z-index:40;background:rgba(15,6,8,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));animation:fadein .2s ease;cursor:zoom-out}
+.zoom img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.zoom p{color:#fff;font-weight:600;text-align:center;max-width:40ch}
+.zoom-x{position:absolute;top:max(14px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:1.1rem;font-weight:800}
+
+/* live walk map */
+.wmapbox{position:relative;border-radius:var(--r);overflow:hidden;background:var(--map);box-shadow:0 1px 2px rgba(60,15,22,.05),0 10px 28px -14px rgba(60,15,22,.18)}
+.wmark{transition:opacity .4s}.wmark.passed{opacity:.3}
+@keyframes youpulse{0%{transform:scale(.6);opacity:.45}100%{transform:scale(1.6);opacity:0}}
+.youpulse{transform-box:fill-box;transform-origin:center;animation:youpulse 1.6s ease-out infinite}
+
+/* real map (Leaflet) */
+.leaflet-container{font:inherit;background:var(--map)}
+.mapcanvas{z-index:0}
+.lmini{height:260px;border-radius:12px;overflow:hidden;z-index:0}
+.lpick{height:300px;border-radius:12px;overflow:hidden;z-index:0}
+.lwalk{height:300px;z-index:0}
+.ldot span{display:grid;place-items:center;border-radius:50%;border:2.5px solid #fff;color:#fff;font-weight:900;font-size:11px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.lyou b{position:absolute;left:6px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--you);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.lyou i{position:absolute;inset:0;border-radius:50%;background:var(--you);opacity:.25}
+.lplace span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--rail);color:#fff;font-weight:800;font-size:11px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.lplace.mosque span{background:#fff;color:var(--rail);border-color:var(--rail)}
+.lplace.end span{background:var(--ok)}
+.lplace em{position:absolute;left:26px;top:2px;white-space:nowrap;font-style:normal;font-weight:800;font-size:12px;color:var(--fg);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.mapbox .m-top,.mapbox .m-ctl,.mapbox .m-badge{z-index:500}
+.mapbox .leaflet-bottom.leaflet-right{bottom:62px}
+/* keep each map's layers inside it, so sheets, the photo viewer, toasts and the nav stay on top */
+.mapbox,.lmini,.lpick,.lwalk,.wmapbox{isolation:isolate}
+.wmapbox .m-badge{z-index:500;position:absolute;left:10px;top:10px;bottom:auto}
+
+/* sign in */
+.login{min-height:100vh;align-content:center}
+.login-card{max-width:420px;gap:20px}
+.signin{display:flex;flex-direction:column;gap:12px}
+.roleseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--sunk);border-radius:14px;padding:4px}
+.roleseg label{position:relative;cursor:pointer}
+.roleseg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.roleseg span{display:block;text-align:center;padding:.55rem;border-radius:11px;font-weight:700;color:var(--muted);transition:background .2s,color .2s}
+.roleseg input:checked+span{background:var(--surface);color:var(--brand);box-shadow:0 1px 3px rgba(60,15,22,.15)}
+.roleseg input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
+.lg-err{color:var(--danger);font-weight:600;font-size:.88rem;background:var(--danger-soft);border-radius:12px;padding:8px 12px}
+
+/* walking view and fares */
+.wmapbox{background:var(--map)}
+.lwalk{position:relative;height:340px;overflow:hidden;perspective:640px;perspective-origin:50% 76%;background:var(--map)}
+.lw-inner{position:absolute;width:300%;height:340%;left:-100%;top:-94%;transform:rotateX(56deg) rotate(var(--bear,0deg));transform-origin:50% 50%;transition:transform .9s linear;z-index:0}
+.lwalk::after{content:"";position:absolute;inset:0 0 auto;height:22%;background:linear-gradient(var(--map),color-mix(in srgb,var(--map) 0%,transparent));pointer-events:none;z-index:1}
+.lw-you{position:absolute;left:50%;top:76%;transform:translate(-50%,-50%);z-index:2;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+.lw-attr{position:absolute;right:8px;bottom:6px;z-index:2;font-size:.66rem;color:var(--muted);background:color-mix(in srgb,var(--surface) 80%,transparent);padding:1px 6px;border-radius:6px}
+.kpi.fare{display:flex;flex-direction:column;gap:6px}
+.kpi.fare .btn{align-self:flex-start}
+.fare-form{display:flex;flex-direction:column;gap:4px;font-size:.82rem}
+
+/* place search suggestions */
+.mresults{max-height:300px;overflow-y:auto;z-index:600;border-radius:14px}
+.mresults button{display:flex;flex-direction:column;gap:1px;padding:10px 14px}
+.mresults button strong{font-size:.92rem}
+.mresults button span{font-size:.78rem;color:var(--muted)}
+.mresults button:focus-visible{background:var(--brand-soft);outline:none}
+.mnote{margin:0;padding:10px 14px;font-size:.8rem;color:var(--muted)}
+.lplace.found span{background:var(--brand)}
+
+/* bottom nav with a label under every icon; six fit on a 360 px screen */
+.bnav-in{gap:2px;padding:6px 8px;border-radius:24px}
+.bnav button{flex-direction:column;justify-content:center;width:54px;height:auto;min-height:50px;padding:5px 0 4px;gap:2px;font-size:.66rem;font-weight:700;border-radius:16px;background:none;color:var(--muted);line-height:1.1}
+.bnav button svg{width:22px;height:22px}
+.bnav button .bl{white-space:nowrap}
+.bnav button[aria-current="page"]{background:var(--brand-soft);color:var(--brand)}
+.bnav .dot{top:4px;right:12px}
+@media (max-width:360px){.bnav button{width:50px}.bnav-in{padding:6px 4px}}
+
+/* hazard warning during a walk */
+.walert{display:flex;gap:12px;align-items:center;border-radius:var(--r);padding:12px 14px;background:var(--warn-soft);color:var(--fg);animation:rise .3s var(--ease)}
+.walert.danger{background:var(--danger-soft)}
+.wa-ico{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff;background:var(--warn)}
+.walert.danger .wa-ico{background:var(--danger)}
+
+/* admin layout at desktop width */
+.wrap.adm{max-width:1240px}
+td.acts{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:118px}
+td.rcol{min-width:130px}
+.wrap.adm .bh{grid-template-columns:minmax(120px,250px) 1fr 36px}
+
+/* pre-build audit */
+.pb-ctl{display:flex;flex-direction:column;gap:12px}
+.pb-ctl .field{max-width:360px}
+.pb-wrap{display:grid;gap:16px;align-items:start}
+@media (min-width:900px){.pb-wrap{grid-template-columns:300px 1fr}.pb-ctl .modes{flex-direction:column;align-items:flex-start}}
+.pbdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.pb-plan{padding:10px}
+.pb-plan svg{border-radius:12px}
+.pbpin{animation:pbdrop .35s var(--ease) both;transform-box:fill-box;transform-origin:center bottom}
+.pbpin.still{animation:none}
+@keyframes pbdrop{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+.pb-sum{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.pb-score{display:flex;gap:12px;align-items:center}
+.pb-sum .note{flex:1 1 300px}
+.mchip[disabled]{opacity:.6}
+
+.sample-tag{display:inline-block;vertical-align:middle;margin-left:6px;font-size:.6rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);border:1px solid var(--line);border-radius:6px;padding:1px 5px;line-height:1.3;background:var(--surface)}
+
+/* app-styled dropdowns */
+.dd-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:.45rem .6rem .45rem .85rem;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg);font-weight:700;text-align:left;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.dd-btn:hover{border-color:var(--brand)}
+.dd-btn[aria-expanded="true"]{border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.dd-caret{flex:none;color:var(--muted);transition:transform .2s}
+.dd-btn[aria-expanded="true"] .dd-caret{transform:rotate(180deg);color:var(--brand)}
+.dd-time{min-width:150px}
+.dd-status{min-height:40px;min-width:170px}
+.dd-menu{position:fixed;z-index:3000;max-height:260px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 18px 40px -16px rgba(60,15,22,.35);animation:rise .18s var(--ease)}
+.dd-menu button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;background:none;border-radius:10px;padding:9px 10px;font-weight:600;text-align:left;color:var(--fg)}
+.dd-menu button:hover,.dd-menu button:focus-visible{background:var(--sunk);outline:none}
+.dd-menu button[aria-selected="true"]{background:var(--brand-soft);color:var(--brand)}
+.dd-tick{font-weight:900;color:var(--brand)}
+.dd-static{min-height:46px;display:flex;align-items:center;padding:.45rem .85rem;border:1px solid var(--line);border-radius:14px;background:var(--sunk);font-weight:700}
+
+/* motion: views rise in once per navigation; nothing loops */
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes navpop{from{transform:scale(.88)}to{transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:none}}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+main.enter>*,.login-card>*{animation:rise .45s var(--ease) both}
+main.enter>:nth-child(2),.login-card>:nth-child(2){animation-delay:.05s}
+main.enter>:nth-child(3),.login-card>:nth-child(3){animation-delay:.1s}
+main.enter>:nth-child(4),.login-card>:nth-child(4){animation-delay:.15s}
+main.enter>:nth-child(5),.login-card>:nth-child(5){animation-delay:.2s}
+main.enter>:nth-child(n+6),.login-card>:nth-child(n+6){animation-delay:.25s}
+main.enter .bh .track i{transform-origin:left;animation:grow .8s var(--ease) .2s both}
+.toast:not([hidden]){animation:toastin .28s var(--ease)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+</head><body><div id="app"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(function(){
+"use strict";
+const KEY="walklens-demo-v6";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- reference data ---------- */
+const LIB=[
+ {type:"walkway",short:"Walkway ends",title:"Walkway ends, walkers forced onto road",sev:"danger",fix:"Extend covered walkway (about 200 m)",cost:180000},
+ {type:"crossing",short:"No crossing",title:"No crossing over 4-lane road",sev:"danger",fix:"Signalised zebra crossing",cost:120000},
+ {type:"shade",short:"No shade",title:"Long stretch with no shade",sev:"warn",fix:"Shade trees and canopy",cost:60000},
+ {type:"ramp",short:"No kerb ramp",title:"Kerb with no ramp",sev:"warn",fix:"Two kerb ramps",cost:8000},
+ {type:"light",short:"Lights out",title:"Broken or missing street lights",sev:"warn",fix:"Replace 6 street lights",cost:30000},
+ {type:"drain",short:"Open drain",title:"Open drain beside the path",sev:"danger",fix:"Cover drain with grating",cost:45000},
+ {type:"blocked",short:"Path blocked",title:"Path blocked by parked motorcycles",sev:"warn",fix:"Bollards and a marked parking bay",cost:12000}
+];
+const BOX={walkway:[380,222,150,64],crossing:[110,166,420,48],shade:[360,150,250,200],ramp:[392,262,150,52],light:[452,48,44,112],drain:[440,226,112,134],blocked:[436,236,130,78]};
+/* ---------- real geography ----------
+   Coordinates come from OpenStreetMap: LRT Klang Jaya (SA23), Masjid Jamek Cina Muslim Klang and
+   LRT Bandar Bukit Tinggi (SA24). The two walks follow the east side of Jalan Langat, traced from the
+   video and confirmed by the team. Internally every point is in metres east (x) and south (y) of
+   GEO's origin, so distances and route maths work in metres; toLL turns a point back into lat/lng
+   for the Leaflet map. */
+const GEO={lat0:3.0060,lon0:101.4395,ky:110574,kx:111320*Math.cos(3*Math.PI/180)};
+const toXY=([lat,lon])=>[Math.round((lon-GEO.lon0)*GEO.kx*10)/10,Math.round((GEO.lat0-lat)*GEO.ky*10)/10];
+const toLL=([x,y])=>[GEO.lat0-y/GEO.ky,GEO.lon0+x/GEO.kx];
+const REAL={"KJ": [3.005438, 101.441839], "MOSQ": [2.999747, 101.444148], "BBT": [2.993258, 101.445926], "r1": [[3.005438, 101.441839], [3.005053, 101.442351], [3.003759, 101.442324], [3.003479, 101.442361], [3.00275, 101.44248], [3.002179, 101.442639], [3.001556, 101.442809], [3.000621, 101.443211], [3.000345, 101.443334], [2.999747, 101.444148]], "r2": [[2.999747, 101.444148], [2.998872, 101.443937], [2.998412, 101.444145], [2.997615, 101.444504], [2.997431, 101.444586], [2.99726, 101.444661], [2.997139, 101.444713], [2.995669, 101.445559], [2.993258, 101.445926]]};
+const STATUSES=["Pending review","Approved","Sent to council","In progress","Fixed","Rejected"];
+
+function seed(){
+  return {
+    user:null, tab:null, openRoute:null, afterFor:null, sel:null,
+    layers:{hazards:true,routes:true,fixed:true},
+    /* starting state for the demo: a resident with a week of walks, a 6-day streak and a few updates */
+    notifs:[
+      {id:5,text:"A report you follow: \"Covered walkway ends at the rapidKL maintenance boundary\" is now sent to rapidKL.",read:false,at:"2 days ago"},
+      {id:4,text:"Your walking streak is 6 days. Keep it going!",read:false,at:"Yesterday"},
+      {id:3,text:"8 neighbours have confirmed the open drain near Masjid Jamek Cina Muslim Klang.",read:true,at:"Last week"},
+      {id:2,text:"Fixed: \"Walkway blocked by road barriers\" near the mosque car park. Thanks for reporting it.",read:true,at:"5 Oct"},
+      {id:1,text:"Welcome to WalkLens. Record a walk to get your first audit.",read:true,at:"26 Aug"}],
+    users:[
+      {id:"u1",name:"Aiman Zulkifli",role:"Resident",township:"Klang Jaya, Klang",walks:2,blocked:false},
+      {id:"u2",name:"Nurul Huda",role:"Resident",township:"Klang Jaya, Klang",walks:1,blocked:false},
+      {id:"u3",name:"Lim Wei Jie",role:"Resident",township:"Klang Jaya, Klang",walks:1,blocked:false},
+      {id:"u4",name:"spam_uploader_88",role:"Resident",township:"Unknown",walks:7,blocked:true},
+      {id:"a1",name:"SDP Township Team",role:"Admin",township:"All",walks:0,blocked:false}
+    ],
+    routes:[
+      {id:"r1",name:"Klang Jaya LRT to mosque",from:"LRT Klang Jaya (SA23)",to:"Masjid Jamek Cina Muslim Klang",len:755,mins:10,by:"Aiman Zulkifli",mine:true,video:"klangjaya_walk.mp4",media:"media/klangjaya_walk.mp4",vstart:0,dur:103,friday:true,gps:false,real:true,
+       pts:REAL.r1.map(toXY),span:[9.7,97.5]},
+      {id:"r2",name:"Mosque to Bandar Bukit Tinggi LRT",from:"Masjid Jamek Cina Muslim Klang",to:"LRT Bandar Bukit Tinggi",len:772,mins:10,by:"Aiman Zulkifli",mine:true,video:"klangjaya_walk.mp4",media:"media/klangjaya_walk.mp4",vstart:103,dur:47,gps:false,real:true,
+       pts:REAL.r2.map(toXY),span:[104.4,152.7]}
+    ],
+    hazards:[
+      {id:"h1",route:"r1",t:5,type:"drain",short:"Open drain",title:"Dirt path beside an open drain",sev:"danger",fix:"Cover the drain and pave a 1.5 m footpath",cost:45000,walkers:300,confirms:3,status:"Approved",box:[0.0,0.62,0.55,0.38]},
+      {id:"h2",route:"r1",t:25,type:"walkway",short:"Walkway ends",title:"Covered walkway ends at the rapidKL maintenance boundary",sev:"danger",fix:"Extend the covered walkway past the boundary (rapidKL and MBDK)",cost:180000,walkers:450,confirms:8,status:"Sent to council",box:[0.02,0.68,0.75,0.30]},
+      {id:"h3",route:"r1",t:33,type:"crossing",short:"No crossing",title:"Road crossing with no zebra crossing or kerb ramp",sev:"danger",fix:"Zebra crossing with kerb ramps",cost:25000,walkers:450,confirms:5,status:"Approved",box:[0.02,0.36,0.82,0.30]},
+      {id:"h4",route:"r1",t:37,type:"walkway",short:"No sidewalk",title:"No sidewalk, walkers use the edge of the road",sev:"danger",fix:"Build a footpath with a raised kerb along this road",cost:150000,walkers:450,confirms:6,status:"Approved",box:[0.30,0.45,0.62,0.50]},
+      {id:"h5",route:"r1",t:44,type:"walkway",short:"Unpaved ground",title:"No pedestrian path, only unpaved gravel ground",sev:"warn",fix:"Paved, lit footpath across the lot",cost:90000,walkers:450,confirms:4,status:"Pending review",box:[0.03,0.42,0.94,0.52]},
+      {id:"h6",route:"r1",t:49,type:"blocked",short:"Lorry parking",title:"Walking route crosses a lorry parking area",sev:"danger",fix:"Fenced footpath separated from lorry parking",cost:60000,walkers:450,confirms:2,status:"Approved",box:[0.00,0.27,0.32,0.18]},
+      {id:"h7",route:"r1",t:71,type:"walkway",short:"Broken sidewalk",title:"Sidewalk broken and barely visible",sev:"warn",fix:"Rebuild a continuous sidewalk with a kerb",cost:120000,walkers:400,confirms:3,status:"Pending review",box:[0.0,0.55,1.0,0.38]},
+      {id:"h8",route:"r1",t:80,type:"walkway",short:"Too close to traffic",title:"Narrow strip between guardrail and traffic, level with the road",sev:"danger",fix:"Widen the footpath and raise it above the road",cost:200000,walkers:400,confirms:7,status:"In progress",box:[0.10,0.45,0.55,0.55]},
+      {id:"h9",route:"r1",t:88,type:"walkway",short:"Sidewalk ends",title:"Sidewalk disappears, walkers on grass beside fast traffic",sev:"danger",fix:"Continue the footpath to the mosque entrance",cost:100000,walkers:400,confirms:5,status:"Pending review",box:[0.0,0.62,0.62,0.38]},
+      {id:"h10",route:"r2",t:7,type:"blocked",short:"No footpath",title:"No footpath, walkers cut through a car park",sev:"warn",fix:"Marked pedestrian walkway through the car park",cost:15000,walkers:200,confirms:1,status:"Pending review",box:[0.0,0.48,1.0,0.5]},
+      {id:"h11",route:"r2",t:11,type:"blocked",short:"Barriers",title:"Walkway blocked by road barriers",sev:"warn",fix:"Clear the barriers and open the walkway",cost:5000,walkers:200,confirms:2,status:"Fixed",box:[0.0,0.36,0.25,0.12]},
+      {id:"h12",route:"r2",t:18,type:"walkway",short:"Desire path",title:"Worn desire path across the grass, no paved route",sev:"warn",fix:"Pave the desire path, since people already walk here",cost:30000,walkers:200,confirms:3,status:"Approved",box:[0.0,0.50,0.70,0.48]},
+      {id:"h13",route:"r2",t:25,type:"crossing",short:"No crossing",title:"Crossing a multi-lane road with no pedestrian crossing",sev:"danger",fix:"Signalised pedestrian crossing",cost:120000,walkers:200,confirms:4,status:"Sent to council",box:[0.0,0.48,1.0,0.40]}
+    ],
+    prefs:{ehail:6,family:"Mum (Puan Rohani)"},
+    /* demo walk history: the last four days, so the weekly totals and streak have something to show */
+    walksLog:[1,1,2,2,3,4,4,5,5,6].map((d,i)=>{const dist=i%2?772:755,steps=Math.round(dist/0.75);return {id:"seed"+i,date:isoDay(-d),from:i%2?"LRT Bandar Bukit Tinggi":"LRT Klang Jaya (SA23)",to:"Masjid Jamek Cina Muslim Klang",kind:i%2?"safest":"fastest",dist,steps,kcal:Math.round(steps*0.04),mins:Math.round(dist/1.3/60),rm:6,co2:+(dist/1000*0.17).toFixed(2),pts:10+Math.floor(dist/100),at:"1:05 pm"};}),
+    points:1240,
+    pointsLog:[{pts:17,text:"Walk to Masjid Jamek Cina Muslim Klang",at:isoDay(-1)},{pts:17,text:"Walk to Masjid Jamek Cina Muslim Klang",at:isoDay(-1)},{pts:20,text:"Report confirmed by the township team",at:isoDay(-2)},
+      {pts:17,text:"Walk to Masjid Jamek Cina Muslim Klang",at:isoDay(-2)},{pts:5,text:"Sent a photo report",at:isoDay(-3)},{pts:2,text:"Said a report affects you",at:isoDay(-4)},{pts:17,text:"Walk to Masjid Jamek Cina Muslim Klang",at:isoDay(-4)},
+      {pts:1145,text:"Walks and reports since August",at:isoDay(-7)}],
+    lastWalk:null,fares:{},
+    redeemed:[],buddy:[],alertOn:true,
+    follow:["h2","h11"],mine:{affects:[],avoid:[],rewarded:[],confirmed:[],disputed:[]},feedFilter:"all",openCmt:null,
+    nav:{from:"LRT Klang Jaya (SA23)",to:"Masjid Jamek Cina Muslim Klang",modes:{rain:false,night:false,wheel:false},arrive:"13:15",map:false}
+  };
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||seed();}catch(e){S=seed();}
+/* fill in fields added after this browser first saved its demo data */
+function ensureState(){const d=seed();Object.keys(d).forEach(k=>{if(S[k]===undefined)S[k]=d[k];});}
+ensureState();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+const VIDEOS={}; // routeId -> blob URL for uploaded videos (this session only)
+
+/* named places for search and pin snapping, in metres */
+const PLACES={"LRT Klang Jaya (SA23)":toXY(REAL.KJ),"LRT Bandar Bukit Tinggi":toXY(REAL.BBT),"Masjid Jamek Cina Muslim Klang":toXY(REAL.MOSQ),
+  "Lorry parking (unpaved)":polyAt(REAL.r1.map(toXY),.44),"Car park":polyAt(REAL.r2.map(toXY),.06),"Shoplots":polyAt(REAL.r2.map(toXY),.8),"Homes, north side":toXY([3.0040,101.4450])};
+/* ---------- helpers ---------- */
+const mmss=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+const rm=n=>"RM "+n.toLocaleString("en-MY");
+const isAdmin=()=>S.user==="admin";
+const route=id=>S.routes.find(r=>r.id===id);
+const hazOf=id=>S.hazards.filter(h=>h.route===id&&h.status!=="Rejected").sort((a,b)=>a.t-b.t);
+/* walk score: 100 with no open hazards. Each open danger takes away about 20% of what is left and each warning
+   about 9%, so every repair raises the score, even on a route with many hazards. */
+const walkScore=(danger,warn)=>Math.max(1,Math.round(100*Math.exp(-(danger*22+warn*9)/100)));
+function scoreOf(id){const o=hazOf(id).filter(h=>h.status!=="Fixed"),d=o.filter(h=>h.sev==="danger").length;return walkScore(d,o.length-d);}
+const tone=s=>s<50?["c-danger","Unsafe","var(--danger)"]:s<75?["c-warn","Needs work","var(--warn)"]:["c-ok","Good walk","var(--ok)"];
+const statusChip=st=>{const m={"Pending review":"c-neutral","Approved":"c-brand","Sent to council":"c-accent","In progress":"c-warn","Fixed":"c-ok","Rejected":"c-neutral"};
+  const label=isAdmin()?st:st==="Pending review"?"Being checked":st==="Sent to council"?"Sent to agency":st;return `<span class="chip ${m[st]}">${esc(label)}</span>`;};
+/* the status in residents' words, with the date the township team set it */
+function statusLine(h){
+  if(h.status==="Rejected")return "Status: <strong>Not a hazard</strong>, closed by the township team";
+  const lab=TIMELINE[stepOf(h.status)][0],d=h.hist&&h.hist[lab];
+  return `Status: <strong>${lab}</strong>${d?" since "+fmtDate(d):""}${h.status==="Pending review"?", waiting for the township team":h.status==="Fixed"?"":", set by the township team"}`;
+}
+/* a resident can confirm a hazard, or flag it as not a hazard, once; tapping again undoes it */
+const myList=k=>(S.mine[k]=S.mine[k]||[]);
+const confirmBtn=(h,label)=>{const on=myList("confirmed").includes(h.id);return `<button class="btn sm ${on?"on":""}" data-act="confirm" data-id="${h.id}" aria-pressed="${on}">${on?"✓ You confirmed this":label}</button>`;};
+const disputeBtn=h=>{const on=myList("disputed").includes(h.id);return `<button class="btn sm ghost ${on?"on":""}" data-act="dispute" data-id="${h.id}" aria-pressed="${on}">${on?"✓ Flagged as not a hazard":"Not a hazard"}</button>`;};
+function toggleConfirm(h,kind){
+  const c=myList("confirmed"),d=myList("disputed"),ci=c.indexOf(h.id),di=d.indexOf(h.id);
+  if(kind==="confirm"){
+    if(ci>=0){c.splice(ci,1);h.confirms=Math.max(0,h.confirms-1);toast("Confirmation removed");return;}
+    c.push(h.id);h.confirms++;if(di>=0)d.splice(di,1);toast("Thanks, your confirmation moves this up the fix list");
+  }else{
+    if(di>=0){d.splice(di,1);toast("Flag removed");return;}
+    d.push(h.id);if(ci>=0){c.splice(ci,1);h.confirms=Math.max(0,h.confirms-1);}toast("Flagged for the township team to double-check");
+  }
+}
+/* ---------- app-styled dropdowns ----------
+   A button that opens a list in the app's own style, instead of the browser's native pickers. The list
+   is fixed to the screen under its button so tables and scroll areas can't clip it. DD[key] holds the
+   options and what to do when one is picked. */
+const DD={};
+const CARET='<svg class="dd-caret" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function ddHTML(key,label,opts,cur,pick,cls){DD[key]={opts,cur,pick};
+  return `<button type="button" class="dd-btn ${cls||""}" data-dd="${key}" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val">${label}</span>${CARET}</button>`;}
+/* the list is fixed to the screen, so close it when the page scrolls or resizes */
+window.addEventListener("scroll",()=>{if(document.querySelector(".dd-menu"))ddClose();},{passive:true});
+window.addEventListener("resize",()=>ddClose());
+function ddClose(){const m=document.querySelector(".dd-menu");if(m){const b=document.querySelector(`[data-dd="${m.dataset.for}"]`);if(b)b.setAttribute("aria-expanded","false");m.remove();}}
+function ddOpen(btn){
+  const key=btn.dataset.dd,d=DD[key];if(!d)return;const was=document.querySelector(".dd-menu");ddClose();if(was&&was.dataset.for===key)return;
+  const r=btn.getBoundingClientRect(),below=window.innerHeight-r.bottom;
+  document.body.insertAdjacentHTML("beforeend",`<div class="dd-menu" role="listbox" data-for="${key}" style="left:${Math.max(8,Math.min(r.left,window.innerWidth-Math.max(r.width,200)-8))}px;min-width:${Math.max(r.width,180)}px;${below>260?`top:${r.bottom+6}px`:`bottom:${window.innerHeight-r.top+6}px`}">
+    ${d.opts.map(o=>`<button type="button" role="option" data-ddpick="${key}" data-v="${esc(o.v)}" aria-selected="${o.v===d.cur}">${o.html||esc(o.l)}${o.v===d.cur?'<span class="dd-tick" aria-hidden="true">✓</span>':""}</button>`).join("")}</div>`);
+  btn.setAttribute("aria-expanded","true");
+  const sel=document.querySelector('.dd-menu [aria-selected="true"]')||document.querySelector(".dd-menu button");if(sel){const mm=document.querySelector(".dd-menu");mm.scrollTop=sel.offsetTop-mm.clientHeight/2;sel.focus({preventScroll:true});}
+}
+const ARRIVE_TIMES=Array.from({length:72},(_,i)=>{const m=5*60+i*15;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");});
+const clockOf=hm=>{const [h,m]=hm.split(":").map(Number),d=new Date();d.setHours(h,m,0,0);return clock(d);};
+function ddArrive(){const cur=S.nav.arrive||"13:15";
+  return ddHTML("arrive",clockOf(cur),ARRIVE_TIMES.map(v=>({v,l:clockOf(v)})),cur,v=>{S.nav.arrive=v;save();render();},"dd-time");}
+function ddStatus(h){
+  return ddHTML("st-"+h.id,statusChip(h.status),STATUSES.slice(1,5).map(v=>({v,l:v,html:statusChip(v)})),h.status,
+    v=>{if(v===h.status)return;setStatus(h,v);save();render();toast("Status updated, residents notified");},"dd-status");}
+const sevChip=s=>s==="danger"?'<span class="chip c-danger">Danger</span>':'<span class="chip c-warn">Needs work</span>';
+/* fix-first priority: danger x people walking there x how many residents back the report */
+const priority=h=>(h.sev==="danger"?3:1)*h.walkers*(1+h.confirms*0.1+(h.affects||0)*0.1+(h.avoid||0)*0.15);
+const hazColor=h=>h.status==="Fixed"?"var(--ok)":h.sev==="danger"?"var(--danger)":"var(--warn)";
+function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toast.k);toast.k=setTimeout(()=>t.hidden=true,2400);}
+function notify(text){S.notifs.unshift({id:Date.now(),text,read:false,at:"Just now"});}
+function hash(str){let h=7;for(const c of str)h=(h*31+c.charCodeAt(0))>>>0;return h;}
+function rand(n){let x=n||1;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296;};}
+function polyAt(pts,f){const seg=[];let tot=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);seg.push(d);tot+=d;}
+  let d=Math.min(1,Math.max(0,f))*tot;for(let i=0;i<seg.length;i++){if(d<=seg[i]){const k=seg[i]?d/seg[i]:0;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*k,pts[i][1]+(pts[i+1][1]-pts[i][1])*k];}d-=seg[i];}return pts[pts.length-1];}
+/* how far along its route a hazard is (0 to 1). Real routes use the time it first appears inside the
+   walking part of the video (the first 10 s is an intro montage); the open drain only appears in that
+   montage, with the mosque roof behind it, so it is placed just before the mosque. */
+const H_FRAC={h1:.93};
+function hazFrac(h){const r=route(h.route);if(!r)return 0;if(H_FRAC[h.id]!=null)return H_FRAC[h.id];
+  if(r.span&&TRACKS[h.id])return Math.min(1,Math.max(0,(TRACKS[h.id][0][0]-r.span[0])/(r.span[1]-r.span[0])));
+  return Math.min(.94,Math.max(.06,h.t/r.dur));}
+const hxy=h=>{if(h.pos)return h.pos;const r=route(h.route);return polyAt(r.pts,hazFrac(h));};
+/* photos: stills taken from the real walk video, named by second in the full video */
+const frame=(r,t)=>r&&r.real?`media/frames/t${Math.round((r.vstart||0)+t)}.jpg`:null;
+const hImg=h=>h.photo||frame(route(h.route),h.t);
+const COVER={r1:"media/frames/t10.jpg",r2:"media/frames/t140.jpg"};
+const cover=r=>r&&r.real?COVER[r.id]:null;
+const gps=(x,y)=>{const [la,lo]=toLL([x,y]);return `${la.toFixed(5)}° N, ${lo.toFixed(5)}° E`;};
+const ico={
+ walk:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3" r="2" fill="currentColor"/><path d="M8 6 L6 10 L4 15 M8 6 L10 10 L12 15 M8 6 L8 10" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+ home:'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+ list:'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 8h6M9 12h6M9 16h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ map:'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+ people:'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.7-3.6 3.2-5.5 6.5-5.5s5.8 1.9 6.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="17.5" cy="9" r="2.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17.5 14.2c2.3.2 3.7 1.7 4.2 4.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ compass:'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+ gift:'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 13v7h14v-7M12 8v12M12 8c-1.5-3-5-4-5.5-1.8C6 8 9 8 12 8zm0 0c1.5-3 5-4 5.5-1.8C18 8 15 8 12 8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+ pinpt:'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.6" fill="currentColor"/></svg>',
+ rec:'<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 10l6-3v10l-6-3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>',
+ user:'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ pin:'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--brand)"/></svg>',
+ locate:'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="var(--brand-ink)"/><circle cx="12" cy="12" r="8" fill="none" stroke="var(--brand-ink)" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke="var(--brand-ink)" stroke-width="2"/></svg>',
+ search:'<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="var(--faint)" stroke-width="2.4"/><path d="M16.5 16.5L21 21" stroke="var(--faint)" stroke-width="2.4" stroke-linecap="round"/></svg>',
+ play:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>',
+ pause:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="4" height="12" fill="currentColor"/><rect x="9" y="2" width="4" height="12" fill="currentColor"/></svg>',
+ video:'<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2" fill="none" stroke="var(--brand)" stroke-width="2"/><path d="M16 10l6-3v10l-6-3z" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round"/></svg>'
+};
+
+/* ---------- place search ----------
+   Search like a maps app: WalkLens's own places first, then any place in OpenStreetMap from Photon
+   (photon.komoot.io: free, no key, built for search-as-you-type), ranked near Klang and limited to
+   Malaysia. Requests wait until typing pauses for 350 ms, and only the newest one is shown. */
+let geoTimer=0,geoSeq=0;
+function localMatches(q){q=q.toLowerCase();return Object.keys(PLACES).filter(n=>PLACES[n]&&n.toLowerCase().includes(q)).map(n=>({name:n,sub:"On WalkLens",xy:PLACES[n]}));}
+function photon(q){
+  const u=`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${REAL.KJ[0]}&lon=${REAL.KJ[1]}&limit=10&lang=en`;
+  return fetch(u).then(r=>r.ok?r.json():Promise.reject()).then(j=>j.features.filter(f=>f.properties.countrycode==="MY").slice(0,6).map(f=>{const p=f.properties;
+    return {name:p.name||[p.housenumber,p.street].filter(Boolean).join(" ")||"Unnamed place",sub:[p.name?p.street:"",p.district||p.locality,p.city||p.county,p.state].filter(Boolean).join(", "),xy:toXY([f.geometry.coordinates[1],f.geometry.coordinates[0]])};}));
+}
+function geoSearch(input,kind){
+  const box=input.closest(".msearch"),q=input.value.trim();clearTimeout(geoTimer);const seq=++geoSeq;
+  const show=(items,note)=>{let r=box.querySelector(".mresults");if(!items.length&&!note){if(r)r.remove();return;}
+    if(!r){box.insertAdjacentHTML("beforeend",'<div class="mresults" role="listbox" aria-label="Places"></div>');r=box.querySelector(".mresults");}
+    r.innerHTML=items.map(it=>`<button type="button" role="option" data-geo="${kind}" data-x="${it.xy[0]}" data-y="${it.xy[1]}" data-name="${esc(it.name)}"><strong>${esc(it.name)}</strong>${it.sub?`<span>${esc(it.sub)}</span>`:""}</button>`).join("")+(note?`<p class="mnote">${note}</p>`:"");};
+  if(q.length<2){show([]);return;}
+  const local=localMatches(q);show(local,"Searching…");
+  geoTimer=setTimeout(()=>{if(!window.fetch){show(local,local.length?"":"No places found.");return;}
+    photon(q).then(list=>{if(seq!==geoSeq)return;const all=local.concat(list.filter(x=>!local.some(l=>l.name===x.name)));show(all,all.length?"":"No places found. Try a street, building or area name.");})
+      .catch(()=>{if(seq===geoSeq)show(local,"Couldn't search online right now. Check your connection.");});},350);
+}
+function pickGeo(t){
+  const xy=[+t.dataset.x,+t.dataset.y],name=t.dataset.name;document.querySelectorAll(".mresults").forEach(r=>r.remove());
+  if(t.dataset.geo==="main"){const i=$("#msearch");if(i)i.value=name;
+    if(MAIN){if(MAIN.found)MAIN.found.remove();MAIN.found=L.marker(toLL(xy),{icon:placeIcon(name,"found"),interactive:false,zIndexOffset:800}).addTo(MAIN.map);}
+    zoomTo(xy,18);return;}
+  setPoint(xy,name);
+}
+/* ---------- map ----------
+   Real map: Leaflet with OpenStreetMap tiles (free, no key; tiles need internet). Leaflet itself is
+   saved in vendor/leaflet. Maps are drawn into placeholders after each render by mountMaps(). */
+let MV={x:0,y:0,w:1000}; let mapRatio=1.1; let mapSearch=""; let dragMoved=false;
+let LMAPS=[],MAIN=null,MAINVIEW=null,MINI=null,WMAP=null;
+const OSM_ATTR='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+function newMap(el,opts){
+  if(!window.L){el.innerHTML='<p class="faint" style="padding:16px">The map needs an internet connection.</p>';return null;}
+  const m=L.map(el,Object.assign({zoomControl:true,attributionControl:true},opts||{}));
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:OSM_ATTR}).addTo(m);
+  LMAPS.push(m);return m;
+}
+function killMaps(){LMAPS.forEach(m=>{try{m.remove();}catch(e){}});LMAPS=[];MAIN=null;MINI=null;if(WMAP)WMAP.map=null;}
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()||"#888";
+const colorOf=c=>c.startsWith("var(")?cssv(c.slice(4,-1)):c;
+function dotIcon(color,text,size){size=size||22;return L.divIcon({className:"ldot",iconSize:[size,size],iconAnchor:[size/2,size/2],
+  html:`<span style="background:${color};width:${size}px;height:${size}px">${text||""}</span>`});}
+function youIcon(){return L.divIcon({className:"lyou",iconSize:[26,26],iconAnchor:[13,13],html:'<i class="youpulse"></i><b></b>'});}
+function placeIcon(label,kind){return L.divIcon({className:"lplace "+kind,iconSize:[22,22],iconAnchor:[11,11],html:`<span>${kind==="rail"?"M":kind==="mosque"?"☪":"●"}</span><em>${esc(label)}</em>`});}
+function addPlaces(m){
+  [["LRT Klang Jaya (SA23)","rail"],["LRT Bandar Bukit Tinggi","rail"],["Masjid Jamek Cina Muslim Klang","mosque"]].forEach(([n,k])=>
+    L.marker(toLL(PLACES[n]),{icon:placeIcon(n.replace(" Klang",""),k),keyboard:false,interactive:false}).addTo(m));
+}
+function visibleHazards(){return S.hazards.filter(h=>h.status!=="Rejected"&&(route(h.route)||h.pos)&&(h.status==="Fixed"?S.layers.fixed:S.layers.hazards));}
+/* township map: routes coloured by walk score, hazard pins, you; tap a pin or line for details */
+function drawMain(){
+  if(!MAIN)return;MAIN.layers.clearLayers();const g=MAIN.layers;
+  if(S.layers.routes)S.routes.forEach(r=>{const sel=S.sel&&S.sel.kind==="r"&&S.sel.id===r.id;
+    L.polyline(r.pts.map(toLL),{color:colorOf(tone(scoreOf(r.id))[2]),weight:sel?9:6,opacity:sel?1:.85,lineCap:"round"}).on("click",e=>{L.DomEvent.stop(e);S.sel={kind:"r",id:r.id};refreshMap();}).addTo(g);});
+  visibleHazards().forEach(h=>{const sel=S.sel&&S.sel.kind==="h"&&S.sel.id===h.id;
+    L.marker(toLL(hxy(h)),{icon:dotIcon(colorOf(hazColor(h)),h.status==="Fixed"?"✓":"!",sel?30:22),title:h.short,zIndexOffset:sel?500:0})
+      .on("click",()=>{S.sel={kind:"h",id:h.id};refreshMap();}).addTo(g);});
+  L.marker(toLL(YOU),{icon:youIcon(),interactive:false,zIndexOffset:-100}).addTo(g);
+}
+function mapBlock(cls){
+  return `<div class="mapbox ${cls}" id="mapbox">
+    <div class="mapcanvas" id="mapcanvas" data-lmap="main"></div>
+    <div class="m-top">
+      <div class="msearch">${ico.search}<label for="msearch" style="position:absolute;left:-9999px">Search a place</label><input id="msearch" type="search" placeholder="Search a place or address" autocomplete="off" aria-autocomplete="list"></div>
+      <div class="layers" role="group" aria-label="Map layers">
+        <button class="layer" data-layer="hazards" aria-pressed="${S.layers.hazards}"><i style="background:var(--danger)"></i>Hazards</button>
+        <button class="layer" data-layer="routes" aria-pressed="${S.layers.routes}"><i style="background:var(--warn)"></i>Routes</button>
+        <button class="layer" data-layer="fixed" aria-pressed="${S.layers.fixed}"><i style="background:var(--ok)"></i>Fixed</button>
+      </div>
+    </div>
+    <div class="m-ctl"><button class="loc" data-act="locate" aria-label="Go to my current location">${ico.locate}</button></div>
+  </div>
+  <div id="sheet">${sheetHTML()}</div>`;
+}
+/* route audit map with numbered hazards; tap a number to jump the video there */
+function miniMap(r){return `<div class="lmini" data-lmap="mini" data-route="${r.id}" role="img" aria-label="Map of ${esc(r.name)}"></div>`;}
+function drawMini(el){
+  const r=route(el.dataset.route);if(!r)return;const m=newMap(el,{scrollWheelZoom:false});if(!m)return;MINI=m;
+  const line=L.polyline(r.pts.map(toLL),{color:colorOf(tone(scoreOf(r.id))[2]),weight:6,lineCap:"round"}).addTo(m);addPlaces(m);
+  hazOf(r.id).forEach((h,i)=>L.marker(toLL(hxy(h)),{icon:dotIcon(colorOf(hazColor(h)),i+1),title:h.short}).on("click",()=>{const pl=$("#player");if(pl){seek(seekT(h));pl.scrollIntoView({behavior:"smooth",block:"center"});}}).addTo(m));
+  m.fitBounds(line.getBounds(),{padding:[28,28]});
+}
+/* picker: tap to place a point; snaps to a named place within 60 m */
+function drawPick(el){
+  const m=newMap(el,{scrollWheelZoom:false});if(!m)return;addPlaces(m);
+  const pts=[REC.a,REC.b].filter(Boolean);
+  if(REC.a)L.marker(toLL(REC.a),{icon:dotIcon(cssv("--brand"),"A",28)}).addTo(m);
+  if(REC.b)L.marker(toLL(REC.b),{icon:dotIcon(cssv("--accent"),"B",28)}).addTo(m);
+  if(REC.a&&REC.b)L.polyline([toLL(REC.a),toLL(REC.b)],{color:cssv("--accent"),weight:4,dashArray:"8 8"}).addTo(m);
+  if(S.tab==="snap"&&SNAP&&SNAP.pos)L.marker(toLL(SNAP.pos),{icon:dotIcon(cssv("--danger"),"!",26)}).addTo(m);
+  L.marker(toLL(YOU),{icon:youIcon(),interactive:false}).addTo(m);
+  const all=[PLACES["LRT Klang Jaya (SA23)"],PLACES["LRT Bandar Bukit Tinggi"],...pts].map(toLL);
+  m.fitBounds(L.latLngBounds(all),{padding:[24,24]});
+  m.on("click",e=>{const p=toXY([e.latlng.lat,e.latlng.lng]),n=placeName(p);setPoint(n?PLACES[n].slice():p,n);});
+}
+/* live walk map that follows you */
+function drawWalkMap(el){
+  const m=newMap(el,{zoomControl:false,attributionControl:false,scrollWheelZoom:false,dragging:false,touchZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false});if(!m||!WALK)return;
+  const all=WALK.segs.flatMap(s=>s.pts).map(toLL),pos=walkPos(WALK.dist);
+  L.polyline(all,{color:"#fff",weight:9,opacity:.9}).addTo(m);
+  L.polyline(all,{color:cssv("--faint"),weight:3,dashArray:"6 6"}).addTo(m);
+  const done=L.polyline(pos.done.map(toLL),{color:cssv("--brand"),weight:6,lineCap:"round"}).addTo(m);
+  const marks=WALK.marks.map(mk=>L.marker(toLL(hxy(mk.h)),{icon:dotIcon(colorOf(mk.h.sev==="danger"?"var(--danger)":"var(--warn)"),"!",22),title:mk.h.short}).addTo(m));
+  L.marker(all[all.length-1],{icon:placeIcon(WALK.to.replace(/^LRT /,"").split(" (")[0],"end"),interactive:false}).addTo(m);
+  const you=L.marker(toLL(pos.at),{icon:L.divIcon({className:"",iconSize:[1,1],html:""}),interactive:false}).addTo(m);
+  m.setView(toLL(pos.at),19);
+  WMAP={map:m,you,done,marks};WALK.bear=null;setBearing(walkBearing(WALK.dist));
+}
+function mountMaps(){
+  document.querySelectorAll("[data-lmap]").forEach(el=>{
+    if(el.dataset.mounted)return;el.dataset.mounted="1";
+    const t=el.dataset.lmap;
+    if(t==="main"){const m=newMap(el,{zoomControl:false});if(m)L.control.zoom({position:"bottomright"}).addTo(m);if(!m)return;MAIN={map:m,layers:L.layerGroup().addTo(m)};addPlaces(m);drawMain();
+      if(MAINVIEW)m.setView(MAINVIEW.c,MAINVIEW.z);else m.fitBounds(L.latLngBounds(S.routes.flatMap(r=>r.pts.map(toLL))),{padding:[20,20]});
+      m.on("moveend",()=>{MAINVIEW={c:m.getCenter(),z:m.getZoom()};});}
+    if(t==="mini")drawMini(el);
+    if(t==="pick")drawPick(el);
+    if(t==="walk")drawWalkMap(el);
+  });
+}
+function sheetHTML(){
+  const s=S.sel;
+  if(!s)return `<p class="faint">Tap a pin or a route line for details. Pinch or use + and − to zoom; drag to move. Hazard pins are placed along the walk by video time, so they are approximate.</p>`;
+  if(s.kind==="h"){const h=S.hazards.find(x=>x.id===s.id);if(!h)return"";const r=route(h.route),p=hxy(h);
+    return `<section class="panel sheet">${hImg(h)?`<img class="sheet-img" src="${hImg(h)}" alt="Video still: ${esc(h.short)}">`:""}<div class="hz-top">${sevChip(h.sev)}${statusChip(h.status)}<span class="faint mono">${gps(p[0],p[1])}</span></div>
+    <h3>${esc(h.title)}</h3><p class="faint">${esc(whereText(h))}${h.snap?" · photo report":` · seen at <span class="mono">${mmss(h.t)}</span> in the video`} · ${h.confirms} resident confirmation${h.confirms===1?"":"s"}</p>
+    <p class="faint">Suggested fix: ${esc(h.fix)}${isAdmin()?` · est. ${rm(h.cost)}`:""}</p>
+    <div class="hz-actions">${h.snap?"":`<button class="btn sm primary" data-watch="${h.id}">${ico.play} Watch in video</button>`}${isAdmin()?"":confirmBtn(h,"I've seen this too")}</div></section>`;}
+  const r=route(s.id);if(!r)return"";const sc=scoreOf(r.id),t=tone(sc);
+  return `<section class="panel sheet"><div style="display:flex;gap:12px;align-items:center"><span class="score ${t[0]}">${sc}</span><div><h3>${esc(r.name)}</h3><p class="faint">${esc(r.from)} → ${esc(r.to)} · ${r.len} m · ${hazOf(r.id).filter(h=>h.status!=="Fixed").length} open hazards</p></div></div>
+  <div class="hz-actions"><button class="btn sm primary" data-open="${r.id}">Open audit and video</button></div></section>`;
+}
+function refreshMap(){drawMain();const s=$("#sheet");if(s)s.innerHTML=sheetHTML();}
+function zoomTo(p,z){if(MAIN)MAIN.map.flyTo(toLL(p),z||18,{duration:.6});}
+
+/* ---------- simulated video frame ---------- */
+function scene(r,t,active){
+  const hzType=active?active.type:null;
+  const night=hzType==="light";
+  const sky=night?"#1C2633":"#BFD9E3", ground=night?"#2E3D33":"#9DBF8E";
+  const off=(-t*70)%40;
+  let s=`<rect width="640" height="360" fill="${sky}"/>
+  <g fill="${night?"#2A3542":"#A6B8BD"}"><rect x="0" y="92" width="90" height="60"/><rect x="95" y="70" width="70" height="82"/><rect x="470" y="78" width="80" height="74"/><rect x="560" y="96" width="80" height="56"/></g>
+  <rect y="150" width="640" height="210" fill="${ground}"/>
+  <polygon points="0,360 270,150 350,150 440,360" fill="${night?"#3D4547":"#7C8688"}"/>
+  <line x1="310" y1="150" x2="222" y2="360" stroke="#F2F2F2" stroke-width="5" stroke-dasharray="20 20" stroke-dashoffset="${off}"/>`;
+  const sidewalk=hzType==="walkway"?`<polygon points="440,360 395,255 470,255 600,360" fill="#C9C4B8"/><polygon points="395,255 350,150 385,150 470,255" fill="#8E9E6F"/>`
+    :`<polygon points="440,360 350,150 385,150 600,360" fill="${night?"#5C5A54":"#C9C4B8"}"/>`;
+  s+=sidewalk+`<line x1="350" y1="150" x2="440" y2="360" stroke="#E7E3D8" stroke-width="3"/>`;
+  if(hzType!=="shade"&&!night){s+=[[402,150,12],[440,170,18],[505,205,28],[600,250,44]].map(([x,y,r])=>`<rect x="${x+r*.9-2}" y="${y}" width="5" height="${r*1.6}" fill="#6B4F3A"/><circle cx="${x+r}" cy="${y}" r="${r}" fill="#4F8A4A"/>`).join("")+
+    [[180,150,14],[120,175,22],[40,215,34]].map(([x,y,r])=>`<rect x="${x}" y="${y}" width="5" height="${r*1.5}" fill="#6B4F3A"/><circle cx="${x+2}" cy="${y}" r="${r}" fill="#4F8A4A"/>`).join("");}
+  if(hzType==="crossing")s+=`<rect x="0" y="168" width="640" height="44" fill="#6E787A"/><line x1="0" y1="190" x2="640" y2="190" stroke="#F2F2F2" stroke-width="3" stroke-dasharray="24 18" stroke-dashoffset="${off*2}"/>
+    <rect x="${(120+t*90)%700-60}" y="172" width="60" height="16" rx="4" fill="#C0392B"/><rect x="${(520-t*70)%700+60}" y="194" width="64" height="15" rx="4" fill="#2E5C8A"/>`;
+  if(hzType==="shade")s+=`<circle cx="545" cy="62" r="30" fill="#FFD34D"/><g stroke="#FFD34D" stroke-width="4">${[0,45,90,135,180,225,270,315].map(a=>{const c=Math.cos(a*Math.PI/180),d=Math.sin(a*Math.PI/180);return `<line x1="${545+c*40}" y1="${62+d*40}" x2="${545+c*54}" y2="${62+d*54}"/>`;}).join("")}</g>`;
+  if(hzType==="ramp")s+=`<polygon points="408,298 414,284 512,284 522,298" fill="#8F897D"/><rect x="408" y="298" width="114" height="8" fill="#6F6A60"/>`;
+  if(night)s+=[[470,150],[540,120],[610,90]].map(([x,y])=>`<rect x="${x}" y="${y-90}" width="5" height="${90+(x-470)/2}" fill="#4A5258"/><rect x="${x-14}" y="${y-94}" width="20" height="7" rx="3" fill="#5D666C"/>`).join("");
+  if(hzType==="drain")s+=`<polygon points="372,150 380,150 560,360 520,360" fill="#284450"/><polygon points="376,150 378,150 545,360 534,360" fill="#3E6A7A"/>`;
+  if(hzType==="blocked")s+=[[455,262],[505,282]].map(([x,y])=>`<g><circle cx="${x}" cy="${y+20}" r="10" fill="#222"/><circle cx="${x+42}" cy="${y+20}" r="10" fill="#222"/><path d="M${x} ${y+16} L${x+14} ${y} L${x+36} ${y} L${x+42} ${y+16}Z" fill="#B03A2E"/></g>`).join("");
+  const p=polyAt(r.pts,t/r.dur);
+  s+=`<rect x="12" y="12" width="96" height="24" rx="5" fill="rgba(0,0,0,.55)"/><circle cx="26" cy="24" r="5" fill="#FF4D4D"/><text x="38" y="29" font-size="13" font-family="IBM Plex Mono,monospace" fill="#fff">${mmss(t)}</text>
+  <rect x="12" y="324" width="220" height="24" rx="5" fill="rgba(0,0,0,.55)"/><text x="22" y="341" font-size="12" font-family="IBM Plex Mono,monospace" fill="#fff">GPS ${gps(p[0],p[1])}</text>`;
+  return `<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Simulated walking video frame">${s}</svg>`;
+}
+/* AI box timing for the 13 real hazards, checked frame by frame (every 0.5 s, snapped to scene cuts)
+   against the walk video. Times are seconds from the start of the whole video; each keyframe is
+   [time, x, y, width, height] as fractions of the frame. A box shows only while its hazard is on screen
+   and slides between keyframes; two keyframes 0.05 s apart make it jump to a new spot. */
+const TRACKS={
+  h1:[[4.3,0,.6,.48,.38],[5.5,0,.62,.45,.36]],
+  h2:[[22.5,0,0,1,.2],[24.2,0,0,1,.24],[24.25,0,.3,.45,.12],[25,.02,.31,.6,.15],[25.5,0,.07,.62,.18]],
+  h3:[[32,0,.18,1,.27],[32.5,0,.34,1,.32],[33.5,0,.34,1,.4],[34.8,0,.3,.9,.5]],
+  h4:[[35,0,.5,.8,.5],[37,0,.55,.75,.45],[39.2,0,.55,.9,.45]],
+  h5:[[43.3,.02,.4,.96,.56],[47,.02,.42,.96,.55]],
+  h6:[[48.4,0,.3,.2,.12],[49,0,.27,.3,.16],[49.5,0,.2,.36,.27],[50,0,.2,.28,.3],[50.35,0,.2,.28,.3],[50.4,0,.42,1,.5],[51.2,0,.42,1,.5]],
+  h7:[[70.3,0,.6,1,.38],[71.6,0,.6,1,.38],[72,0,.62,.55,.38],[73.8,0,.6,.6,.4]],
+  h8:[[74,.15,.45,.5,.55],[76,.15,.4,.55,.6],[79.5,.1,.4,.6,.6],[80.2,.1,.4,.6,.6],[80.25,.05,.55,.6,.45],[82.8,0,.6,.6,.4]],
+  h9:[[85.9,0,.55,.6,.45],[88,0,.5,.6,.5],[90.4,0,.5,.7,.5]],
+  h10:[[106.8,0,.55,1,.45],[110,0,.5,1,.5],[111.8,0,.5,.8,.5]],
+  h11:[[112.8,0,.45,.42,.1],[114,0,.45,.2,.16],[115,0,.5,.32,.14],[115.5,0,.55,.78,.27],[116.5,0,.48,1,.45],[117,.15,.3,.75,.7],[118,.55,.38,.45,.2],[118.5,.35,.45,.65,.25],[119,.42,.43,.58,.52],[119.2,.7,.45,.3,.45]],
+  h12:[[119.9,.05,.5,.95,.35],[120.5,0,.45,.8,.45],[122,0,.45,.8,.5],[122.5,0,.45,1,.55],[123.2,.25,.55,.55,.45]],
+  h13:[[124.9,0,.5,1,.17],[126,0,.5,1,.35],[127,0,.48,1,.5],[128,0,.5,1,.5],[130,0,.47,1,.53],[131.5,0,.5,1,.5],[133,0,.6,1,.35]]
+};
+/* the box for a hazard at a whole-video time, or null when it isn't on screen */
+function boxAt(h,abs){
+  const k=TRACKS[h.id];if(!k)return null;
+  if(abs<k[0][0]||abs>k[k.length-1][0])return null;
+  for(let i=1;i<k.length;i++)if(abs<=k[i][0]){const a=k[i-1],b=k[i],f=(abs-a[0])/((b[0]-a[0])||1);return [1,2,3,4].map(j=>a[j]+(b[j]-a[j])*f);}
+  return k[k.length-1].slice(1);
+}
+/* where Watch jumps to: the moment the hazard first appears */
+const seekT=h=>{const k=TRACKS[h.id],r=route(h.route);return k?Math.max(0,k[0][0]-(r&&r.vstart||0)):Math.max(0,h.t-1);};
+function boxHTML(h,box){let x,y,w,hh;
+  if(box){[x,y,w,hh]=box.map(v=>v*100);}else if(h.box){[x,y,w,hh]=h.box.map(v=>v*100);}else{const b=BOX[h.type];if(!b)return"";x=b[0]/6.4;y=b[1]/3.6;w=b[2]/6.4;hh=b[3]/3.6;}
+  return `<div class="aibox ${h.sev==="danger"?"":"w"} ${x+w>62?"r":""}" style="left:${x}%;top:${Math.max(y,6)}%;width:${w}%;height:${hh-(Math.max(y,6)-y)}%"><span>AI: ${esc(h.short)}</span></div>`;}
+
+/* ---------- player ---------- */
+/* Our static host sends the whole video file and ignores requests for a part of it, so a browser
+   cannot jump to a time in it and falls back to the start. We download the video once, keep it in
+   memory as a blob URL (which supports jumping anywhere) and redraw any video already on screen. */
+const VIDEO_SRC="media/klangjaya_walk.mp4";let videoBlob=null;
+const mediaSrc=m=>m===VIDEO_SRC&&videoBlob?videoBlob:m;
+if(window.fetch)fetch(VIDEO_SRC).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{videoBlob=URL.createObjectURL(b);
+  if(document.querySelector('video[src="'+VIDEO_SRC+'"]')&&S.user)render();}).catch(()=>{});
+let P={route:null,t:0,playing:false,raf:0,last:0};
+function playerHTML(r){
+  const hz=hazOf(r.id),src=r.media?mediaSrc(r.media):VIDEOS[r.id],uploaded=!!src;
+  return `<div class="player" id="player" data-route="${r.id}">
+   <div class="screen ${r.media?"portrait":""}">${uploaded?`<video id="pvideo" src="${src}" playsinline preload="metadata"${r.media?' poster="media/poster.jpg"':""}></video>`:`<div id="pscene"></div>`}<div class="ovl" id="povl"></div></div>
+   <div class="pbar"><button class="pp" id="pp" aria-label="Play">${ico.play}</button>
+     <div class="ptrack"><label for="pseek" style="position:absolute;left:-9999px">Video position</label><input id="pseek" type="range" min="0" max="${r.dur}" step="0.1" value="0">
+       ${hz.map(h=>`<button class="mark" data-seek="${seekT(h)}" style="left:${seekT(h)/r.dur*100}%;background:${hazColor(h)}" aria-label="Jump to ${esc(h.short)} at ${mmss(h.t)}"></button>`).join("")}</div>
+     <span class="ptime" id="ptime">0:00 / ${mmss(r.dur)}</span></div>
+   <div class="jumps">${hz.map((h,i)=>`<button class="btn sm" data-seek="${seekT(h)}"><span class="mono">${mmss(seekT(h))}</span> ${esc(h.short)}</button>`).join("")}</div>
+   <p class="faint">${r.real?"Real walking video, filmed on a Friday. Hazards and boxes come from an AI review prepared before this demo.":uploaded?"Your uploaded video. Boxes show where the AI spotted each problem.":(r.uploadedName?"The original video isn't stored on this phone, so a replay is shown.":"Replay of the walk. Boxes show where the AI spotted each problem.")}</p>
+  </div>`;
+}
+function activeAt(r,t){const abs=t+(r.vstart||0),hz=hazOf(r.id);
+  return hz.find(h=>boxAt(h,abs))||hz.find(h=>!TRACKS[h.id]&&t>=h.t-1&&t<=h.t+4);}
+function drawPlayer(){
+  const el=$("#player");if(!el)return;const r=route(el.dataset.route);if(!r)return;
+  const v=$("#pvideo"),vs=r.vstart||0;if(v){P.t=Math.max(0,(v.currentTime||0)-vs);if(P.t>=r.dur&&!v.paused){v.pause();P.playing=false;}}
+  const a=activeAt(r,P.t);
+  if(!v){const sc=$("#pscene");if(sc)sc.innerHTML=scene(r,P.t,a);}
+  $("#povl").innerHTML=a?boxHTML(a,boxAt(a,P.t+vs)):"";
+  const sk=$("#pseek");if(sk&&document.activeElement!==sk)sk.value=P.t;
+  $("#ptime").textContent=mmss(P.t)+" / "+mmss(r.dur);
+  /* only touch the button when its state changes: replacing its icon every frame can swallow a real tap */
+  const pp=$("#pp"),want=P.playing?"pause":"play";
+  if(pp.dataset.s!==want){pp.dataset.s=want;pp.innerHTML=P.playing?ico.pause:ico.play;pp.setAttribute("aria-label",P.playing?"Pause":"Play");}
+}
+function loop(ts){
+  if(!P.playing)return;const r=route(P.route);if(!r){P.playing=false;return;}
+  const v=$("#pvideo");
+  if(!v){const dt=P.last?(ts-P.last)/1000:0;P.t=Math.min(r.dur,P.t+dt);if(P.t>=r.dur)P.playing=false;}
+  else if(v.ended||v.paused&&P.playing&&P.t>=r.dur)P.playing=false;
+  P.last=ts;drawPlayer();P.raf=requestAnimationFrame(loop);
+}
+function setPlaying(on){const v=$("#pvideo");P.playing=on;P.last=0;
+  if(v){if(on)v.play().catch(()=>{P.playing=false;drawPlayer();});else v.pause();}
+  cancelAnimationFrame(P.raf);if(on)P.raf=requestAnimationFrame(loop);drawPlayer();}
+function seek(t){const v=$("#pvideo");P.t=t;if(v){const r=route(P.route);v.currentTime=(r&&r.vstart||0)+t;}drawPlayer();}
+function mountPlayer(){
+  const el=$("#player");if(!el){P.playing=false;cancelAnimationFrame(P.raf);return;}
+  const id=el.dataset.route;
+  if(P.route!==id){P.route=id;P.t=0;P.playing=false;}
+  if(P.pending!=null){P.t=P.pending;P.pending=null;}
+  const v=$("#pvideo");
+  if(v){const target=P.t,vs=(route(id)||{}).vstart||0;v.addEventListener("loadedmetadata",()=>{v.currentTime=vs+target;P.t=target;drawPlayer();},{once:true});v.addEventListener("timeupdate",drawPlayer);}
+  else drawPlayer();if(P.playing)setPlaying(true);
+}
+
+/* ---------- before / after ---------- */
+function streetSVG(type,after){
+  const base=`<rect width="300" height="180" fill="var(--map)"/><rect x="0" y="70" width="300" height="60" fill="var(--road-main)"/><line x1="0" y1="100" x2="300" y2="100" stroke="var(--map)" stroke-width="2" stroke-dasharray="12 8"/>`;
+  const walker=(x,y)=>`<g fill="var(--fg)"><circle cx="${x}" cy="${y-16}" r="4"/><rect x="${x-3}" y="${y-12}" width="6" height="12" rx="2"/></g>`;
+  let e="";
+  if(type==="crossing")e=after?`${[0,1,2,3,4,5].map(i=>`<rect x="${125+i*9}" y="72" width="5" height="56" fill="#F5F7F6"/>`).join("")}<rect x="112" y="40" width="4" height="30" fill="var(--muted)"/><rect x="106" y="30" width="16" height="14" rx="3" fill="var(--ok)"/>${walker(150,170)}`:`${walker(150,112)}<text x="150" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="var(--danger)">No crossing</text>`;
+  else if(type==="walkway")e=`<rect x="0" y="135" width="${after?300:130}" height="16" fill="var(--block)" stroke="var(--line)"/>`+(after?`<rect x="0" y="128" width="300" height="5" fill="var(--brand)"/>${walker(220,151)}`:`${walker(200,132)}<text x="210" y="168" text-anchor="middle" font-size="11" font-weight="700" fill="var(--danger)">Path ends</text>`);
+  else if(type==="shade")e=`<rect x="0" y="140" width="300" height="14" fill="var(--block)"/>`+(after?[30,100,170,240].map(x=>`<rect x="${x+8}" y="125" width="4" height="15" fill="var(--muted)"/><circle cx="${x+10}" cy="118" r="16" fill="var(--ok)"/>`).join("")+walker(140,154):`<circle cx="260" cy="30" r="16" fill="var(--warn)"/>${walker(140,154)}<text x="120" y="40" font-size="11" font-weight="700" fill="var(--warn)">No shade</text>`);
+  else if(type==="ramp")e=`<rect x="0" y="135" width="300" height="20" fill="var(--block)"/>`+(after?`<polygon points="130,155 160,135 190,135 220,155" fill="var(--brand)"/><circle cx="175" cy="125" r="9" fill="none" stroke="var(--fg)" stroke-width="3"/>`:`<rect x="150" y="128" width="40" height="7" fill="var(--muted)"/><text x="170" y="172" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn)">High kerb</text>`);
+  else if(type==="light")e=`<rect width="300" height="70" fill="var(--fg)" opacity=".35"/><rect x="0" y="140" width="300" height="14" fill="var(--block)"/>`+[50,150,250].map(x=>`<rect x="${x}" y="80" width="4" height="60" fill="var(--muted)"/>`+(after?`<circle cx="${x+2}" cy="78" r="9" fill="#FFD66B"/>`:`<circle cx="${x+2}" cy="78" r="5" fill="var(--faint)"/>`)).join("")+walker(110,154);
+  else if(type==="blocked")e=`<rect x="0" y="135" width="300" height="20" fill="var(--block)"/>`+(after?`${[60,90,120].map(x=>`<rect x="${x}" y="122" width="6" height="14" rx="2" fill="var(--brand)"/>`).join("")}<rect x="150" y="150" width="120" height="22" fill="none" stroke="var(--brand)" stroke-dasharray="4 3"/>${walker(200,152)}`:`${[110,160].map(x=>`<circle cx="${x}" cy="150" r="7" fill="var(--fg)"/><circle cx="${x+30}" cy="150" r="7" fill="var(--fg)"/><rect x="${x}" y="134" width="30" height="10" fill="var(--danger)"/>`).join("")}`);
+  else e=`<rect x="0" y="140" width="300" height="14" fill="var(--block)"/>`+(after?`<rect x="0" y="154" width="300" height="10" fill="var(--muted)" opacity=".6"/>`:`<rect x="0" y="154" width="300" height="12" fill="#3B6F8F"/><text x="150" y="176" text-anchor="middle" font-size="11" font-weight="700" fill="var(--danger)">Open drain</text>`)+walker(120,154);
+  return `<svg viewBox="0 0 300 180" role="img" aria-label="${after?"After":"Before"} illustration">${base}${e}</svg>`;
+}
+
+/* ---------- shell ---------- */
+const RES_TABS=[["home","Home",ico.home],["navigate","Navigate",ico.compass],["report","Report",ico.rec],["reports","Community",ico.people],["rewards","Rewards",ico.gift],["profile","Profile",ico.user]];
+/* screens without their own nav button light up the button they belong to */
+const NAV_PARENT={map:"home",record:"report",snap:"report",walk:"navigate",walkdone:"navigate",walks:"profile",sample:"reports"};
+let lastKey="";
+function render(){
+  cancelAnimationFrame(P.raf);
+  closeReportSheet();closeZoom();killMaps();ddClose();
+  if(PB.state==="running"&&S.tab!=="pre"){cancelAnimationFrame(PB.raf);PB.state="idle";}
+  if(S.tab!=="walkdone")FAREEDIT=false;
+  /* every hazard needs its community fields, including after "Reset demo data" swaps in fresh seed data */
+  S.hazards.forEach(fillHazard);
+  const app=$("#app");
+  if(!S.user){lastKey="";app.innerHTML=loginView();return;}
+  if(isAdmin()){
+    const tabs=[["dash","Dashboard"],["amap","Map"],["review","Review queue",S.hazards.filter(h=>h.status==="Pending review").length],["fix","Fix-first list"],["pre","Pre-build audit"],["users","Users"]];
+    if(!S.tab||!tabs.some(t=>t[0]===S.tab))S.tab="dash";
+    app.innerHTML=`<header class="top"><div class="wrap adm"><div class="top-row"><div class="logo"><span class="logo-mark" style="color:var(--brand-ink)">${ico.walk}</span>WalkLens <span class="faint" style="font-weight:600">Township console</span></div>
+      <div class="who"><span class="role-pill">Admin</span><span class="muted">SDP Township Team</span><button class="btn sm" data-act="logout">Log out</button></div></div>
+      <nav class="tabs" aria-label="Sections">${tabs.map(t=>`<button class="tab" data-tab="${t[0]}" ${S.tab===t[0]?'aria-current="page"':""}>${t[1]}${t[2]?`<span class="count">${t[2]}</span>`:""}</button>`).join("")}</nav></div></header>
+      <main class="wrap adm" id="main">${adminView()}</main>`;
+  }else{
+    if(!S.tab||!["home","navigate","rewards","snap","walk","walkdone","walks","map","profile","record","reports","sample"].includes(S.tab))S.tab="home";
+    const unread=S.notifs.filter(n=>!n.read).length;
+    const navTab=NAV_PARENT[S.tab]||S.tab;
+    app.innerHTML=`<header class="top"><div class="wrap res"><div class="top-row"><div class="logo"><span class="logo-mark" style="color:var(--brand-ink)">${ico.walk}</span>WalkLens</div><div class="who"><button class="ptspill" data-tab="rewards" aria-label="WalkPoints: ${S.points}. Open Rewards">${ico.gift} <b class="mono">${(S.points||0).toLocaleString("en-MY")}</b> pts</button></div></div></div></header>
+      <main class="wrap res res" id="main">${residentView()}</main>
+      <nav class="bnav" aria-label="Main"><div class="bnav-in">${RES_TABS.map(t=>`<button data-tab="${t[0]}" aria-label="${t[1]}" ${navTab===t[0]?'aria-current="page"':""}>${t[2]}<span class="bl">${t[1]}</span>${t[0]==="profile"&&unread?'<span class="dot" aria-label="New updates"></span>':""}</button>`).join("")}</div></nav>`;
+  }
+  const k=[isAdmin(),S.tab,S.openRoute].join("|"),m=$("#main");
+  if(m&&k!==lastKey)m.classList.add("enter");
+  lastKey=k;
+  mountPlayer();
+  mountPreviews();
+  mountMaps();
+}
+/* one Report button, two ways to report: a whole walk on video, or one problem in a photo */
+function openReportSheet(){
+  closeReportSheet();
+  document.body.insertAdjacentHTML("beforeend",`<div id="repsheet" class="repsheet" data-act="closesheet"><div class="sheetpanel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">Report a problem</h2>
+    <button class="sheetopt" data-tab="snap"><span class="sico">${ico.pinpt}</span><span><strong>Snap a photo</strong><br><span class="faint">One problem, about 30 seconds. AI drafts the report.</span></span></button>
+    <button class="sheetopt" data-tab="record"><span class="sico">${ico.rec}</span><span><strong>Record a walk</strong><br><span class="faint">Film the whole route. AI finds every hazard on it.</span></span></button>
+    <button class="btn block ghost" data-act="closesheet">Cancel</button></div></div>`);
+  const f=document.querySelector("#repsheet .sheetopt");if(f)f.focus();
+}
+/* tap any hazard photo to see it full size */
+const ZOOM_SEL=".rep-head img,.hz-img,.sheet-img,.tbl-img,.snap-img";
+function openZoom(src,alt){
+  closeZoom();
+  document.body.insertAdjacentHTML("beforeend",`<div id="zoom" class="zoom" role="dialog" aria-modal="true" aria-label="${esc(alt||"Photo")}"><img src="${esc(src)}" alt="${esc(alt||"")}"><button class="zoom-x" data-act="closezoom" aria-label="Close photo">✕</button>${alt?`<p>${esc(alt.replace(/^(Video still|Photo): /,""))}</p>`:""}</div>`);
+  document.querySelector("#zoom .zoom-x").focus();
+}
+function closeZoom(){const z=document.getElementById("zoom");if(z)z.remove();}
+function closeReportSheet(){const o=document.getElementById("repsheet");if(o)o.remove();}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const m=document.querySelector(".dd-menu");if(m){const b=document.querySelector(`[data-dd="${m.dataset.for}"]`);ddClose();if(b)b.focus();return;}document.querySelectorAll(".mresults").forEach(r=>r.remove());closeReportSheet();closeZoom();}});
+/* short muted looping preview of the first 10 s of the real walk video, shown on the route tile */
+function mountPreviews(){
+  const still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll("video.pv").forEach(v=>{
+    const a=+v.dataset.from,b=+v.dataset.to;v.muted=true;
+    v.addEventListener("loadedmetadata",()=>{v.currentTime=a;if(!still)v.play().catch(()=>{});},{once:true});
+    v.addEventListener("timeupdate",()=>{if(v.currentTime>=b||v.currentTime<a)v.currentTime=a;});
+    if(still)v.pause();
+  });
+}
+function residentView(){
+  if(S.tab==="home")return homeView();
+  if(S.tab==="walks")return S.openRoute?auditView(S.openRoute):walksView();
+  if(S.tab==="record")return recordView();
+  if(S.tab==="navigate")return navigateView();
+  if(S.tab==="walk")return walkView();
+  if(S.tab==="snap")return snapView();
+  if(S.tab==="rewards")return rewardsView();
+  if(S.tab==="walkdone")return walkDoneView();
+  if(S.tab==="reports")return reportsView();
+  if(S.tab==="sample")return sampleView();
+  if(S.tab==="map"){mapRatio=1;return `<div><button class="btn sm ghost" data-tab="home">← Home</button></div><div><h1>Map</h1><p class="muted">Walking hazards reported in your township.</p></div>${mapBlock("tall")}`;}
+  return profileView();
+}
+function adminView(){
+  switch(S.tab){
+    case "dash":return S.openRoute?auditView(S.openRoute):dashView();
+    case "amap":mapRatio=0.5625;return `<div class="head"><div><h1>Township map</h1><p class="muted">Every audited route and AI finding. Pending findings are shown too.</p></div></div>${mapBlock("wide")}`;
+    case "review":return reviewView();
+    case "fix":return fixView();
+    case "pre":return preView();
+    case "users":return usersView();
+  }
+  return "";
+}
+
+/* Demo sign-in. These accounts are checked in the browser only, which is fine for a prototype; the real
+   app would check them on a server and never ship passwords in the page. */
+const DEMO_ACCOUNTS={resident:{user:"resident123",pass:"resident123"},admin:{user:"admin123",pass:"admin123"}};
+let LOGIN={role:"resident"};
+function signIn(){
+  const role=LOGIN.role,u=$("#lgUser").value.trim().toLowerCase(),pw=$("#lgPass").value,err=$("#lgErr"),acc=DEMO_ACCOUNTS[role];
+  const fail=m=>{err.textContent=m;err.hidden=false;$("#lgPass").value="";$("#lgPass").focus();};
+  if(!u||!pw)return fail("Enter your username and password.");
+  if(u===acc.user&&pw===acc.pass){S.user=role;S.tab=null;S.openRoute=null;S.sel=null;save();render();window.scrollTo(0,0);toast(role==="admin"?"Signed in as admin":"Welcome back, Aiman");return;}
+  const other=role==="admin"?"resident":"admin",o=DEMO_ACCOUNTS[other];
+  if(u===o.user&&pw===o.pass)return fail(`That's the ${other==="admin"?"admin":"resident"} account. Switch to ${other==="admin"?"Admin":"Resident"} above to use it.`);
+  fail("That username or password isn't right. Check them and try again.");
+}
+function loginView(){
+  return `<div class="wrap res login"><div class="login-card">
+    <div class="logo" style="font-size:1.6rem"><span class="logo-mark" style="color:var(--brand-ink)">${ico.walk}</span>WalkLens</div>
+    <div><h1>Sign in</h1><p class="muted">Your daily walking companion for the walk to the station.</p></div>
+    <form id="loginForm" class="panel signin" novalidate>
+      <div class="roleseg" role="radiogroup" aria-label="Sign in as">
+        <label for="roleRes"><input type="radio" name="role" id="roleRes" value="resident" ${LOGIN.role==="resident"?"checked":""}><span>Resident</span></label>
+        <label for="roleAdm"><input type="radio" name="role" id="roleAdm" value="admin" ${LOGIN.role==="admin"?"checked":""}><span>Admin</span></label></div>
+      <div class="field"><label for="lgUser">Username</label><input id="lgUser" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter your username"></div>
+      <div class="field"><label for="lgPass">Password</label><div class="locin"><input id="lgPass" type="password" autocomplete="current-password" placeholder="Enter your password">
+        <button type="button" class="pinbtn" data-act="showpass" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div></div>
+      <p id="lgErr" class="lg-err" role="alert" hidden></p>
+      <button class="btn primary block" type="submit">Sign in</button>
+      ${LOGIN.role==="resident"?`<button type="button" class="btn block" data-act="guest">Continue as guest</button>`:""}
+    </form>
+  </div></div>`;
+}
+
+/* resident views */
+function homeView(){
+  const mine=S.routes.filter(r=>r.mine);
+  const myHz=S.hazards.filter(h=>mine.some(r=>r.id===h.route)&&h.status!=="Rejected");
+  const worst=S.routes.slice().sort((a,b)=>scoreOf(a.id)-scoreOf(b.id))[0];
+  const latest=S.notifs[0];
+  return `<div><p class="muted">Selamat datang,</p><h1>Aiman</h1></div>
+  ${(()=>{const w=weekStats();return `<section class="panel week"><div class="head"><h2>This week</h2>${w.streak?`<span class="chip c-brand">${w.streak}-day walking streak</span>`:""}</div>
+    <div class="mini3"><div><div class="n mono">${w.steps.toLocaleString("en-MY")}</div><div class="l">Steps <span class="est">estimate</span></div></div><div><div class="n mono">RM ${w.rm.toFixed(0)}</div><div class="l">Saved vs e-hailing</div></div><div><div class="n mono">${w.co2.toFixed(1)} kg</div><div class="l">CO2 saved</div></div></div>
+    <button class="btn primary block" data-tab="navigate">${ico.compass} Plan a walk</button></section>`;})()}
+  <section class="hero photo" style="--img:url(media/frames/t100.jpg)"><h2 style="color:inherit">See a dangerous walk?</h2><p>Record it on your phone. The AI finds the problems and pins them on the map for the township team.</p><button class="btn" data-tab="record">${ico.video.replace(/var\(--brand\)/g,"currentColor").replace('width="34" height="34"','width="18" height="18"')} Record a walk</button><button class="btn ghost-light" data-tab="snap">Snap a problem</button></section>
+  <div class="mini3"><button class="kpi kbtn" data-tab="walks"><div class="n">${mine.length}</div><div class="l">My walks</div></button><div class="kpi"><div class="n">${myHz.length}</div><div class="l">Hazards found</div></div><div class="kpi"><div class="n">${myHz.filter(h=>h.status==="Fixed").length}</div><div class="l">Fixed</div></div></div>
+  <div><div class="head" style="margin-bottom:10px"><h2>Walk videos</h2><button class="btn sm ghost" data-tab="reports">See all</button></div>
+    ${walkVideos()}</div>
+  ${latest?`<section class="panel"><p class="faint">Latest update</p><strong>${esc(latest.text)}</strong></section>`:""}
+  ${worst?`<div><h2 style="margin-bottom:8px">Least safe walk nearby</h2>${routeCard(worst)}</div>`:""}
+  <button class="btn block" data-tab="map">${ico.map} Open the map</button>`;
+}
+/* community posts: one tile = one whole walk video. Only the Klang Jaya walk has a real video; the other is a sample. */
+const POSTS=[
+  {kind:"real",id:"r1",title:"LRT Klang Jaya to Masjid Jamek Cina Muslim",by:"Aiman Zulkifli"}
+];
+/* walk video posts: a single post fills the width instead of sitting alone in a scrolling row */
+const walkVideos=()=>POSTS.length===1?`<div class="list">${postCard(POSTS[0],true)}</div>`:`<div class="hscroll">${POSTS.map(p=>postCard(p,false)).join("")}</div>`;
+function postCard(p,big){
+  if(p.kind==="real"){const r=route(p.id);if(!r)return"";const s=scoreOf(r.id),t=tone(s),open=hazOf(r.id).filter(h=>h.status!=="Fixed").length;
+    return `<button class="pcard${big?" big":""}" data-open="${r.id}"><span class="pvid"><video class="pv" src="${mediaSrc(VIDEO_SRC)}" poster="${cover(r)}" muted loop playsinline autoplay preload="metadata" data-from="${r.vstart||0}" data-to="${(r.vstart||0)+10}" aria-hidden="true"></video><i class="play">${ico.play} ${mmss(r.dur)}</i><b class="score ${t[0]}">${s}</b></span>
+    <strong>${esc(p.title)}</strong><span class="faint">${esc(p.by)} · ${open} open hazard${open===1?"":"s"}</span></button>`;}
+  return `<button class="pcard${big?" big":""}" data-sample="${POSTS.indexOf(p)}"><span class="pvid blank"><i class="play">${ico.play} Sample</i></span><strong>${esc(p.title)}</strong><span class="faint">${esc(p.by)} · no video yet</span></button>`;
+}
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="rsearch"){const l=$("#rlist");if(l)l.innerHTML=reportList(e.target.value);mountPreviews();}});
+/* ---------- community feed: hazard reports and their progress ---------- */
+/* The five public steps of a report, mapped to the internal review statuses */
+const TIMELINE=[["Reported","Pending review"],["Verified","Approved"],["Sent to agency","Sent to council"],["In progress","In progress"],["Fixed","Fixed"]];
+const stepOf=st=>Math.max(0,TIMELINE.findIndex(x=>x[1]===st));
+/* Which body is most likely responsible. This is an estimate the township team confirms. */
+const AGENCY_BY_ID={h1:"MBDK council",h2:"rapidKL",h3:"JKR via MyJalan",h4:"JKR via MyJalan",h5:"MBDK council",h6:"MBDK council",h7:"MBDK council",
+  h8:"JKR via MyJalan",h9:"MBDK council",h10:"SDP township",h11:"SDP township",h12:"SDP township",h13:"JKR via MyJalan"};
+const agencyFor=type=>({crossing:"JKR via MyJalan",ramp:"MBDK council",drain:"MBDK council",walkway:"MBDK council",light:"MBDK council",shade:"SDP township",blocked:"SDP township"})[type]||"MBDK council";
+const dayDiff=(a,b)=>Math.round((new Date(b+"T00:00")-new Date(a+"T00:00"))/864e5);
+const addDays=(d,n)=>{const x=new Date(d+"T00:00");x.setDate(x.getDate()+n);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");};
+const fmtDate=d=>d?new Date(d+"T00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short"}):"";
+/* give every hazard the community fields; demo dates step back from the day the video was filmed */
+/* Where a report is, in words: its route if it's on a recorded walk, otherwise the nearest named place */
+function whereText(h){const r=route(h.route);if(r)return r.from+" → "+r.to;const n=h.pos&&placeName(h.pos);return (n?"Near "+n:"Dropped pin")+", no recorded walk here yet";}
+/* Find the recorded walk closest to a map point. A photo within MATCH_DIST map units (about 90 m) of a
+   walk is added to that walk, at the matching point in its video time, so it counts toward the walk
+   score and the Navigate route choice. Anything further away stays a standalone report. */
+const MATCH_DIST=90;
+/* the closest point on one walk to a map point: distance, share of the way along, and the point */
+function projectOnRoute(r,p){
+  let along=0,total=0,best=null;const seg=[];
+  for(let i=1;i<r.pts.length;i++){const d=Math.hypot(r.pts[i][0]-r.pts[i-1][0],r.pts[i][1]-r.pts[i-1][1]);seg.push(d);total+=d;}
+  for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],L=seg[i-1]||1;
+    const k=Math.max(0,Math.min(1,((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/(L*L))),pt=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
+    const d=Math.hypot(pt[0]-p[0],pt[1]-p[1]);if(!best||d<best.d)best={r,d,f:(along+k*L)/total,pt};along+=L;}
+  return best;
+}
+function nearestWalk(p){
+  const best=S.routes.map(r=>projectOnRoute(r,p)).sort((x,y)=>x.d-y.d)[0];
+  return best&&best.d<=MATCH_DIST?best:null;
+}
+function fillHazard(h){
+  if(!h.agency)h.agency=AGENCY_BY_ID[h.id]||agencyFor(h.type);
+  if(h.affects==null)h.affects=h.confirms||0;
+  if(h.avoid==null)h.avoid=Math.round((h.confirms||0)/2);
+  if(!h.comments)h.comments=[];
+  if(!h.hist){const r=h.reported||"2026-08-26",gap=[0,3,10,24,40];h.hist={};
+    for(let i=0;i<=stepOf(h.status);i++)h.hist[TIMELINE[i][0]]=addDays(r,gap[i]);}
+}
+function setStatus(h,st){
+  h.status=st;const i=stepOf(st),today=isoDay(0);
+  if(st!=="Rejected")for(let k=0;k<=i;k++)if(!h.hist[TIMELINE[k][0]])h.hist[TIMELINE[k][0]]=today;
+  if(st==="Approved"&&h.snap&&!h.paid){h.paid=true;addPoints(20,"Report confirmed by the township team");}
+  const followed=S.follow.includes(h.id);
+  notify(`${followed?"A report you follow":"Update"}: "${h.title}" is now ${st==="Sent to council"?"sent to "+h.agency:st.toLowerCase()}.`);
+}
+function daysOpen(h){const r=h.hist.Reported;return r?dayDiff(r,h.hist.Fixed||isoDay(0)):0;}
+function timelineHTML(h){
+  const cur=h.status==="Rejected"?-1:stepOf(h.status);
+  return `<ol class="tl" aria-label="Progress">${TIMELINE.map(([lab],i)=>`<li class="${i<cur?"done":i===cur?"now":""}"><span class="dot" aria-hidden="true"></span><span class="tl-l">${lab}</span><span class="tl-d">${fmtDate(h.hist[lab])}</span></li>`).join("")}</ol>`;
+}
+function reportCard(h){
+  const r=route(h.route),img=hImg(h),mine=S.mine,on=(k)=>mine[k].includes(h.id);
+  return `<article class="rep">
+   <div class="rep-head">${img?`<img src="${img}" alt="Photo: ${esc(h.short)}" loading="lazy">`:""}<div style="min-width:0">
+     <div class="hz-top">${sevChip(h.sev)}${statusChip(h.status)}</div>
+     <h3>${esc(h.title)}</h3>
+     <p class="faint">${esc(whereText(h))}${h.snap?" · photo report":h.t!=null&&r&&r.real?" · seen at "+mmss(h.t)+" in the walk video":""}</p>
+     <p class="faint">Likely agency: <strong>${esc(h.agency)}</strong> <span class="est">estimate</span> · <strong>${daysOpen(h)}</strong> day${daysOpen(h)===1?"":"s"} ${h.status==="Fixed"?"to fix":"open"}</p></div></div>
+   ${timelineHTML(h)}
+   ${h.status==="Fixed"?`<div class="ba"><figure><figcaption>Before</figcaption>${streetSVG(h.type,false)}</figure><figure><figcaption>After the fix</figcaption>${streetSVG(h.type,true)}</figure></div>`:""}
+   <div class="react">
+     <button class="rbtn" data-react="affects" data-id="${h.id}" aria-pressed="${on("affects")}">Affects me too <b>${h.affects}</b></button>
+     <button class="rbtn" data-react="avoid" data-id="${h.id}" aria-pressed="${on("avoid")}">I avoid this route <b>${h.avoid}</b></button>
+     <button class="rbtn" data-cmt="${h.id}" aria-expanded="${S.openCmt===h.id}">Comments <b>${h.comments.length}</b></button>
+     <button class="rbtn" data-follow="${h.id}" aria-pressed="${S.follow.includes(h.id)}">${S.follow.includes(h.id)?"Following":"Follow"}</button>
+     ${!h.snap&&r&&r.real?`<button class="rbtn" data-watch="${h.id}">${ico.play} Watch</button>`:""}
+     ${r?"":`<button class="rbtn" data-tab="record">Record a walk here</button>`}</div>
+   ${S.openCmt===h.id?`<div class="cmts">${h.comments.map(c=>`<p><strong>${esc(c.who)}</strong> <span class="faint">${fmtDate(c.at)}</span><br>${esc(c.text)}</p>`).join("")||'<p class="faint">No comments yet.</p>'}
+     <form id="cmtForm" data-id="${h.id}" class="cmt-form"><label for="cmtText" style="position:absolute;left:-9999px">Add a comment</label><input id="cmtText" type="text" maxlength="200" placeholder="Add a comment" autocomplete="off"><button class="btn sm primary" type="submit">Post</button></form></div>`:""}
+  </article>`;
+}
+const FEED_FILTERS=[["all","All"],["near","Near me"],["following","Following"],["fixed","Fixed recently"]];
+function feedItems(q){
+  q=(q||"").trim().toLowerCase();
+  let list=S.hazards.filter(h=>h.status!=="Rejected"&&(route(h.route)||h.pos));
+  const f=S.feedFilter||"all";
+  if(f==="near")list=list.filter(h=>{const p=hxy(h);return Math.hypot(p[0]-YOU[0],p[1]-YOU[1])<500;});
+  if(f==="following")list=list.filter(h=>S.follow.includes(h.id));
+  if(f==="fixed")list=list.filter(h=>h.status==="Fixed"&&h.hist.Fixed&&dayDiff(h.hist.Fixed,isoDay(0))<=30);
+  if(q)list=list.filter(h=>[h.title,h.short,h.agency,whereText(h),route(h.route)?.name||""].join(" ").toLowerCase().includes(q));
+  return list.sort((a,b)=>(a.status==="Fixed")-(b.status==="Fixed")||(b.affects+b.confirms)-(a.affects+a.confirms));
+}
+function reportList(q){
+  const items=feedItems(q);
+  if(items.length)return items.map(reportCard).join("");
+  const why={following:"You aren't following any reports yet. Tap Follow on a report to get its updates.",fixed:"Nothing fixed in the last 30 days yet.",near:"No reports near you."}[S.feedFilter];
+  return `<p class="empty">${q?`No reports match "${esc(q)}".`:why||"No reports yet."}</p>`;
+}
+function reportsView(){
+  return `<div class="head"><div><h1>Community</h1><p class="muted">Hazard reports from your neighbours, and how far each fix has got.</p></div>
+    <button class="btn primary" data-tab="snap">${ico.video.replace(/var\(--brand\)/g,"currentColor").replace('width="34" height="34"','width="18" height="18"')} Snap a problem</button></div>
+  <div class="modes" role="group" aria-label="Filter reports">${FEED_FILTERS.map(([k,l])=>`<button class="mchip" data-feed="${k}" aria-pressed="${(S.feedFilter||"all")===k}">${l}</button>`).join("")}</div>
+  <div class="msearch rsearch">${ico.search}<label for="rsearch" style="position:absolute;left:-9999px">Search reports</label><input id="rsearch" type="search" placeholder="Search a place, route or agency" autocomplete="off"></div>
+  ${(S.feedFilter||"all")==="all"?`<div><h2 style="margin-bottom:8px">Walk videos</h2>${walkVideos()}</div>`:""}
+  <div class="list" id="rlist">${reportList("")}</div>`;
+}
+function react(kind,id){
+  const h=S.hazards.find(x=>x.id===id);if(!h)return;
+  const arr=S.mine[kind],i=arr.indexOf(id);
+  if(i>=0){arr.splice(i,1);h[kind]--;}
+  else{arr.push(id);h[kind]++;if(!S.mine.rewarded.includes(kind+id)){S.mine.rewarded.push(kind+id);addPoints(2,kind==="affects"?"Said a report affects you":"Flagged a route you avoid");}
+    toast(kind==="affects"?"Thanks. This moves the report up the township's fix list.":"Noted. Avoided routes count toward the fix priority.");}
+}
+function sampleView(){
+  const sp=POSTS[+S.sampleIdx]||POSTS[1];
+  return `<div><button class="btn sm ghost" data-tab="reports">← Community reports</button></div>
+  <div class="pvid blank sample-box"><i class="play">${ico.play} Sample</i></div>
+  <div><h1>${esc(sp.title)}</h1><p class="muted">Sample post. No video has been uploaded for this walk yet. In the full version this page plays the video and lists the hazards the AI found, like the Klang Jaya walk.</p></div>`;
+}
+/* ---------- navigate: fastest vs safest ----------
+   The walking network is built only from audited pieces: the two real walks (r1, r2) plus the LRT ride
+   between Klang Jaya and Bandar Bukit Tinggi. We never invent a path that nobody has walked and audited.
+   Route logic: every walking piece costs its length in metres plus a penalty for each open (not fixed)
+   hazard on it: danger counts as 300 m extra and a warning as 100 m extra. Modes add more cost:
+   Rain adds 0.5 m per uncovered metre, Night adds 0.5 m per unlit metre, and Wheelchair/stroller adds
+   250 m per crossing, kerb or blockage problem. "Safest" is the path with the lowest total cost.
+   "Fastest" is the path with the shortest travel time. If both are the same path, there is no verified
+   safer alternative and we say so. */
+const NODES={kj:"LRT Klang Jaya (SA23)",bbt:"LRT Bandar Bukit Tinggi",mosq:"Masjid Jamek Cina Muslim Klang"};
+/* covered and lit shares are demo estimates read off the walk video */
+const EDGES=[
+  {a:"kj",b:"mosq",route:"r1",covered:.12,lit:.45},
+  {a:"mosq",b:"bbt",route:"r2",covered:.55,lit:.75},
+  {a:"kj",b:"bbt",train:true,mins:3}
+];
+const PEN={danger:300,warn:100};
+/* a small tag on made-up figures (timetables, the flooding alert, Walk Buddy counts, other residents'
+   impact figures). Real data, the Klang Jaya video and its 13 hazards, never gets one. */
+const SAMPLE='<span class="sample-tag" title="Sample figure for this prototype">sample</span>';
+const WALK_SPEED=1.3, WHEEL_SPEED=1.0;          // metres per second
+/* turn what the resident typed into one of the known places, so "masjid" or "klang jaya" is enough */
+const PLACE_ALIASES={"klang jaya":"LRT Klang Jaya (SA23)","sa23":"LRT Klang Jaya (SA23)","bukit tinggi":"LRT Bandar Bukit Tinggi","bbt":"LRT Bandar Bukit Tinggi",
+  "masjid":"Masjid Jamek Cina Muslim Klang","mosque":"Masjid Jamek Cina Muslim Klang","current":"My current location","my location":"My current location"};
+function resolvePlace(text){
+  const t=(text||"").trim().toLowerCase();if(!t)return null;
+  const names=Object.keys(PLACES).concat("My current location");
+  return names.find(n=>n.toLowerCase()===t)||names.find(n=>n.toLowerCase().includes(t))||Object.entries(PLACE_ALIASES).find(([k])=>t.includes(k))?.[1]||null;
+}
+const nodeOf=name=>name==="My current location"?"kj":Object.keys(NODES).find(k=>NODES[k]===name)||null;
+function allPaths(from,to){
+  const out=[];
+  (function dfs(n,seen,edges){
+    if(n===to){out.push(edges.slice());return;}
+    EDGES.forEach(e=>{const nx=e.a===n?e.b:e.b===n?e.a:null;if(nx&&!seen.includes(nx)){edges.push(e);dfs(nx,seen.concat(nx),edges);edges.pop();}});
+  })(from,[from],[]);
+  return out;
+}
+function pathInfo(edges){
+  const m=S.nav.modes,speed=m.wheel?WHEEL_SPEED:WALK_SPEED;
+  let walkM=0,cost=0,covered=0,train=0,alert=false;const hz=[],all=[];
+  edges.forEach(e=>{
+    if(e.train){train+=e.mins;return;}
+    const r=route(e.route),open=hazOf(e.route).filter(h=>h.status!=="Fixed");
+    walkM+=r.len;covered+=r.len*e.covered;hz.push(...open);all.push(...hazOf(e.route));
+    cost+=r.len+open.reduce((a,h)=>a+PEN[h.sev],0);
+    if(S.alertOn&&e.route===ALERT.route){cost+=ALERT.extra;alert=true;}
+    if(m.rain)cost+=r.len*(1-e.covered)*.5;
+    if(m.night)cost+=r.len*(1-e.lit)*.5;
+    if(m.wheel)cost+=open.filter(h=>["crossing","ramp","blocked"].includes(h.type)).length*250;
+  });
+  const wait=train?nextDeparture(7).mins:0;
+  const mins=Math.round(walkM/speed/60+train+wait);
+  const danger=hz.filter(h=>h.sev==="danger").length,warn=hz.length-danger;
+  const fixes={done:all.filter(h=>h.status==="Fixed").length,doing:all.filter(h=>["Sent to council","In progress"].includes(h.status)).length};
+  fixes.waiting=all.length-fixes.done-fixes.doing;
+  return {edges,walkM,cost,mins,train,wait,hz,danger,alert,fixes,
+    score:walkM?walkScore(danger,warn):100,
+    covered:walkM?Math.round(covered/walkM*100):100,
+    routes:edges.filter(e=>!e.train).map(e=>e.route),
+    via:edges.some(e=>e.train)?"Stay on the LRT to "+NODES.bbt:""};
+}
+function planRoutes(){
+  const a=nodeOf(S.nav.from),b=nodeOf(S.nav.to);
+  if(!a||!b||a===b)return {a,b,none:true};
+  const ps=allPaths(a,b).map(pathInfo);
+  if(!ps.length)return {a,b,none:true};
+  const fastest=ps.slice().sort((x,y)=>x.mins-y.mins||x.cost-y.cost)[0];
+  const safest=ps.slice().sort((x,y)=>x.cost-y.cost||x.mins-y.mins)[0];
+  return {a,b,fastest,safest,same:fastest===safest};
+}
+/* one short sentence on why a route won */
+function reasonFor(p,other,kind){
+  if(!other||p===other)return p.hz.length?`${p.hz.length} open hazard${p.hz.length===1?"":"s"} on the way`:"No open hazards on the way";
+  if(kind==="fastest")return `Shortest walk, but ${p.danger} danger spot${p.danger===1?"":"s"}`;
+  const cnt=(q,t)=>q.hz.filter(h=>h.type===t&&h.sev==="danger").length;
+  const bits=[],dc=cnt(other,"crossing")-cnt(p,"crossing"),dd=cnt(other,"drain")-cnt(p,"drain"),dw=cnt(other,"walkway")-cnt(p,"walkway");
+  if(dc>0)bits.push(`${dc} road crossing${dc===1?"":"s"} with no zebra`);
+  if(dd>0)bits.push(`${dd===1?"an":dd} open drain${dd===1?"":"s"}`);
+  if(dw>0)bits.push(`${dw} stretch${dw===1?"":"es"} with no footpath`);
+  return bits.length?"Avoids "+bits.join(", "):`${other.hz.length-p.hz.length} fewer open hazards`;
+}
+/* Timetables are demo data. The real version reads Rapid KL GTFS static and GTFS realtime feeds from
+   data.gov.my (Prasarana, see https://developer.data.gov.my/realtime-api/gtfs-realtime) and replaces
+   this function with the next scheduled or predicted departure at the chosen stop. */
+function nextDeparture(headway,offset){const now=new Date(),m=now.getHours()*60+now.getMinutes()+(offset||0);const wait=headway-(m%headway)||headway;
+  const at=new Date(now.getTime()+wait*60000);return {mins:wait,at,then:new Date(at.getTime()+headway*60000)};}
+const clock=d=>{let h=d.getHours(),m=d.getMinutes();const ap=h>=12?"pm":"am";h=h%12||12;return `${h}:${String(m).padStart(2,"0")} ${ap}`;};
+function leaveBy(mins){const [h,m]=(S.nav.arrive||"13:15").split(":").map(Number);const d=new Date();d.setHours(h,m-mins-2,0,0);return clock(d);}
+function navCard(p,kind,other){
+  const t=tone(p.score);
+  return `<section class="ncard ${kind}"><div class="ncard-top"><span class="chip ${kind==="safest"?"c-ok":"c-brand"}">${kind==="safest"?"Safest":kind==="fastest"?"Fastest":"Only verified route"}</span><span class="score ${t[0]}">${p.score}</span></div>
+   <div class="eta"><b class="mono">${p.mins}</b> min</div>
+   <dl class="nstats"><div><dt>Walk</dt><dd>${(p.walkM/1000).toFixed(2)} km</dd></div><div><dt>Hazards</dt><dd>${p.hz.length}</dd></div><div><dt>Covered</dt><dd>${p.covered}%</dd></div></dl>
+   ${p.via?`<p class="faint">${esc(p.via)}, then walk</p>`:""}
+   <p class="why">${esc(reasonFor(p,other,kind))}</p>
+   ${p.walkM?`<p class="fixline">Fixes: <strong>${p.fixes.done}</strong> done · <strong>${p.fixes.doing}</strong> with an agency · <strong>${p.fixes.waiting}</strong> not started</p>`:""}
+   ${p.alert?`<p class="alert-line">Flooding reported on this route</p>`:""}
+   <p class="faint">Leave by <strong>${leaveBy(p.mins)}</strong></p>
+   ${p.walkM&&BUDDIES[kind==="only"?"safest":kind]?(()=>{const b=BUDDIES[kind==="only"?"safest":kind],joined=S.buddy.includes(kind);return `<div class="buddy"><span>${b.n+(joined?1:0)} residents walking this route on ${b.when} ${SAMPLE}</span><button class="btn sm ${joined?"":"ghost"}" data-buddy="${kind}" aria-pressed="${joined}">${joined?"Joined":"Join"}</button></div>`;})():""}
+   <div class="ncard-act"><button class="btn sm primary" data-startwalk="${kind}">Start walk</button>${p.routes[0]?`<button class="btn sm ghost" data-open="${p.routes[0]}">See hazards</button>`:""}</div></section>`;
+}
+function locField(id,label,key,ph){
+  const v=S.nav[key],ok=!v||resolvePlace(v)||v==="Dropped pin";
+  return `<div class="field"><label for="${id}">${label}</label><div class="locin"><input id="${id}" type="text" value="${esc(v)}" placeholder="${ph}" autocomplete="off">
+    <button type="button" class="pinbtn" data-pinfield="${key}" aria-label="Pick ${label==="From"?"the start":"the destination"} on the map" aria-pressed="${S.nav.map===key}">${ico.pinpt}</button></div>
+    ${ok?"":`<span class="faint">No audited place matches that yet. Try "Klang Jaya" or "masjid", or tap the pin to choose on the map.</span>`}</div>`;
+}
+function navigateView(){
+  const n=S.nav,plan=planRoutes();
+  const train=nextDeparture(7),bus=nextDeparture(20,6);
+  const mode=(k,label)=>`<button class="mchip" data-mode="${k}" aria-pressed="${!!n.modes[k]}">${label}</button>`;
+  let cards;
+  if(plan.none)cards=`<section class="panel"><h3>No verified route between these places yet</h3><p class="muted">Nobody has recorded and audited a walk here. Record this walk to help your neighbours.</p><div><button class="btn primary" data-tab="record">Record this walk</button></div></section>`;
+  else if(plan.same)cards=`<div class="ncards one">${navCard(plan.safest,"only",null)}</div>${plan.safest.walkM?'<p class="note">No verified safer route yet. Record this walk to help.</p>':'<p class="note">Both stations are on the LRT Shah Alam Line, so the train is the safest way.</p>'}`;
+  else cards=`<div class="ncards">${navCard(plan.fastest,"fastest",plan.safest)}${navCard(plan.safest,"safest",plan.fastest)}</div>`;
+  const alertBox=S.alertOn&&!plan.none&&[plan.fastest,plan.safest].some(p=>p&&p.alert)?`<section class="livealert" role="status"><span><span class="chip c-danger">Live alert</span>${SAMPLE}</span><strong>${esc(ALERT.text)}</strong><p>On the Klang Jaya walk. We've switched you to the covered path via LRT Bandar Bukit Tinggi.</p><button class="btn sm" data-act="alertoff">Dismiss</button></section>`:"";
+  return `<div><h1>Navigate</h1><p class="muted">Pick where you're going. WalkLens compares the fastest walk with the safest one, using routes your neighbours have audited.</p></div>
+  <section class="panel navform">
+    ${locField("navFrom","From","from","Type a station or place")}
+    <button class="btn sm ghost swap" data-act="navswap" aria-label="Swap start and destination">⇅ Swap</button>
+    ${locField("navTo","To","to","Where are you going?")}
+    ${n.map?`<div class="pickwrap"><p>Tap the map to set <strong>${n.map==="from"?"where you start":"where you're going"}</strong>, or use your location.</p>
+      <div class="mapbox" style="position:relative">${pickerSVG()}<div class="m-ctl"><button type="button" class="loc" data-act="pickloc" aria-label="Use my current location">${ico.locate}</button></div></div>
+      <div><button class="btn sm ghost" data-act="navmapclose">Cancel</button></div></div>`:""}
+    <div class="modes" role="group" aria-label="Walking modes">${mode("rain","Rain · prefer covered")}${mode("night","Night · prefer lit")}${mode("wheel","Wheelchair or stroller")}</div>
+    <div class="arrive"><div class="field"><span class="flabel" id="arriveLbl">Arrive by</span>${ddArrive()}</div>
+      <button class="mchip" data-arrive="13:15" aria-pressed="${n.arrive==="13:15"}">Friday prayers 1:15 pm</button></div>
+  </section>
+  ${alertBox}${cards}
+  ${S.alertOn?"":`<div><button class="btn sm ghost" data-act="alerton">Show live alerts</button></div>`}
+  <section class="panel transit"><h3>Next departures ${SAMPLE}</h3>
+    <div class="trow"><span class="chip c-brand">LRT</span><span>Shah Alam Line at Klang Jaya</span><strong class="mono">${train.mins} min</strong><span class="faint">${clock(train.at)}, then ${clock(train.then)}</span></div>
+    <div class="trow"><span class="chip c-accent">Bus</span><span>Feeder bus at Klang Jaya</span><strong class="mono">${bus.mins} min</strong><span class="faint">${clock(bus.at)}, then ${clock(bus.then)}</span></div></section>`;
+}
+function routeCard(r){const s=scoreOf(r.id),t=tone(s),open=hazOf(r.id).filter(h=>h.status!=="Fixed").length;
+  return `<button class="route-card" data-open="${r.id}">${cover(r)?`<span class="rthumb">${r.id==="r1"?`<video class="pv" src="${mediaSrc(VIDEO_SRC)}" poster="${cover(r)}" muted loop playsinline autoplay preload="metadata" data-from="${r.vstart||0}" data-to="${(r.vstart||0)+10}" aria-hidden="true"></video>`:`<img src="${cover(r)}" alt="" loading="lazy">`}<i class="play">${ico.play} ${mmss(r.dur)}</i><b class="score ${t[0]}">${s}</b></span>`:`<span class="score ${t[0]}">${s}</span>`}<span style="flex:1;min-width:0"><strong>${esc(r.name)}</strong>${r.friday?' <span class="chip c-brand">Friday route</span>':""}<br>
+  <span class="muted">${esc(r.from)} → ${esc(r.to)} · ${r.len} m</span><br><span class="chip ${t[0]}">${t[1]}</span> <span class="faint">${open} open hazard${open===1?"":"s"}</span></span></button>`;}
+function walksView(){
+  const mine=S.routes.filter(r=>r.mine),others=S.routes.filter(r=>!r.mine);
+  return `<div><button class="btn sm ghost" data-tab="profile">← Profile</button></div><div class="head"><div><h1>My walks</h1><p class="muted">Routes audited by you and your neighbours.</p></div><button class="btn accent" data-tab="record">Record a walk</button></div>
+  <h2>My walks</h2><div class="list">${mine.length?mine.map(routeCard).join(""):`<p class="empty">You haven't recorded a walk yet.</p>`}</div>
+  <h2>Neighbours' walks</h2><div class="list">${others.map(routeCard).join("")}</div>`;
+}
+function auditView(id){
+  const r=route(id);if(!r){S.openRoute=null;return isAdmin()?dashView():walksView();}
+  const s=scoreOf(id),t=tone(s),hz=hazOf(id),adm=isAdmin();
+  mapRatio=0.62;
+  const k=1;
+  return `<div><button class="btn sm ghost" data-act="back">← ${adm?"Dashboard":"Walks"}</button></div>
+  <div class="head"><div><h1>${esc(r.name)}</h1><p class="muted">${esc(r.from)} → ${esc(r.to)} · about ${r.len} m · recorded by ${esc(r.by)} · <span class="mono">${esc(r.video)}</span></p>${r.real?'<span class="chip c-accent">Real video · AI review prepared earlier</span>':""}</div>
+  <span style="display:flex;gap:10px;align-items:center"><span class="score ${t[0]}">${s}</span><span><strong>Walk score</strong><br><span class="chip ${t[0]}">${t[1]}</span></span></span></div>
+  <div class="${adm?"grid2":"list"}">
+   <section class="panel">${playerHTML(r)}</section>
+   <section class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>Route map</h2>${miniMap(r)}<p class="faint">${r.gps?"Pins placed automatically from GPS recorded during the walk.":"No GPS in this video, so the route was pinned by hand and hazards are placed along it by video time, so pins are approximate. Tap a number to jump the video there."}</p></section>
+  </div>
+  <p class="faint"><strong>How the score works:</strong> 100 means no open hazards. Each open danger lowers it by about 20%, and each warning by about 9%. Every repair raises it.</p>
+  <section class="panel"><h2>What the AI found</h2><p class="faint">${hz.length} hazard${hz.length===1?"":"s"}, in video order. Tap Watch to see the AI box on the video.</p>
+  ${hz.length?hz.map((h,i)=>`<div class="hz"><span class="num" style="background:${hazColor(h)}">${i+1}</span><div>
+    ${hImg(h)?`<img class="hz-img" src="${hImg(h)}" alt="Video still: ${esc(h.short)}" loading="lazy">`:""}
+    <div class="hz-top"><span class="mono faint">${mmss(h.t)}</span>${sevChip(h.sev)}${statusChip(h.status)}</div>
+    <strong>${esc(h.title)}</strong><div class="faint">Suggested fix: ${esc(h.fix)} · ${h.confirms} resident${h.confirms===1?"":"s"} confirmed</div>
+    ${adm?"":`<p class="hz-status">${statusLine(h)}</p>${timelineHTML(h)}`}
+    <div class="hz-actions">${h.snap?"":`<button class="btn sm" data-seek="${seekT(h)}">${ico.play} Watch</button>`}
+    ${adm?(h.status==="Pending review"?`<button class="btn sm primary" data-act="approve" data-id="${h.id}">Approve</button><button class="btn sm" data-act="reject" data-id="${h.id}">Reject</button>`:""):confirmBtn(h,"Confirm, I've seen this")+disputeBtn(h)}</div>
+  </div></div>`).join(""):`<p class="empty">No hazards found on this route.</p>`}</section>`;
+}
+let pending=null;
+let REC={a:null,b:null,mode:"a",q:""};
+/* demo location: just outside LRT Klang Jaya, on the walk */
+const YOU=toXY([3.0050,101.44215]);
+function placeName(p){let best=null,bd=60;for(const [n,q] of Object.entries(PLACES)){if(!q)continue;const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd){bd=d;best=n;}}return best;}
+function ptLabel(p,fallback){if(!p)return "";return fallback||placeName(p)||("Dropped pin · "+gps(p[0],p[1]));}
+function pickerSVG(){return `<div class="lpick" data-lmap="pick" aria-label="Map: tap to choose a point"></div>`;}
+function pickerHTML(){
+  return `<div class="seg" role="group" aria-label="Which point to set">
+     <button type="button" class="btn ${REC.mode==="a"?"primary":""}" data-pmode="a">A · Start${REC.a?" ✓":""}</button>
+     <button type="button" class="btn ${REC.mode==="b"?"primary":""}" data-pmode="b">B · End${REC.b?" ✓":""}</button></div>
+   <p class="faint">Tap the map to place <strong>${REC.mode==="a"?"the start (A)":"the end (B)"}</strong>, search a place, or use your current location.</p>
+   <div class="msearch">${ico.search}<label for="psearch" style="position:absolute;left:-9999px">Search a place</label><input id="psearch" type="search" placeholder="Search a place or address" autocomplete="off" aria-autocomplete="list"></div>
+   <div class="mapbox" style="position:relative">${pickerSVG()}
+     <div class="m-ctl"><button type="button" class="loc" data-act="pickloc" aria-label="Use my current location">${ico.locate}</button></div></div>
+   <div class="list" style="gap:4px">
+     <div><span class="chip c-brand">A</span> ${REC.a?esc(ptLabel(REC.a,REC.aName)):'<span class="faint">Start not set</span>'}</div>
+     <div><span class="chip c-accent">B</span> ${REC.b?esc(ptLabel(REC.b,REC.bName)):'<span class="faint">End not set</span>'}</div></div>`;
+}
+function refreshPicker(){const w=$("#picker");if(w){const f=document.activeElement&&document.activeElement.id==="psearch";w.innerHTML=pickerHTML();mountMaps();if(f){const i=$("#psearch");i.focus();i.setSelectionRange(i.value.length,i.value.length);}}}
+function setPoint(p,name){const was=REC.mode;REC[REC.mode]=p;REC[REC.mode+"Name"]=name||null;
+  if(S.tab==="snap"&&SNAP&&SNAP.pinning){keepSnapDraft();SNAP.pos=p;SNAP.posName=name&&name!=="My current location"?null:name;SNAP.pinning=false;render();return;}
+  if(S.tab==="navigate"&&S.nav.map){S.nav[S.nav.map]=name||placeName(p)||"Dropped pin";S.nav.map=false;REC={a:null,b:null,mode:"a",q:""};save();render();return;}
+  if(REC.mode==="a"&&!REC.b)REC.mode="b";REC.q="";refreshPicker();const er=$("#recErr");if(er)er.hidden=true;}
+function recordView(){
+  return `<div><h1>Record a walk</h1><p class="muted">Walk your route with the camera facing ahead. The AI does the rest.</p><p class="note">This demo can open one prepared audit: the Klang Jaya walk. It can't analyse other videos yet.</p></div>
+  <form id="recForm" class="list" novalidate>
+    <div class="fcard"><h3>Video</h3>
+      <div class="drop">${ico.video}<strong id="fileName">${pending?esc(pending.name):"Choose a walking video"}</strong><span class="faint">MP4 or MOV.</span>
+        <label class="btn" for="vid">Choose video<input id="vid" type="file" accept="video/*" hidden></label>
+        <span class="faint">No video handy? <button type="button" class="btn sm ghost" data-act="sample">Use the Klang Jaya walk video</button></span></div>
+      <div class="seg"><label for="g1"><input type="radio" name="gsrc" id="g1" value="gps" checked><span>Recorded in WalkLens<br><span class="faint">Route traced from GPS automatically</span></span></label>
+      <label for="g2"><input type="radio" name="gsrc" id="g2" value="pin"><span>Uploaded from gallery<br><span class="faint">No GPS, so pin the start and end</span></span></label></div></div>
+    <div class="fcard"><h3>Route</h3>
+      <div class="field"><label for="rname">Route name</label><input id="rname" type="text" placeholder="Station to mosque"></div>
+      <div id="picker" class="list" style="gap:8px">${pickerHTML()}</div></div>
+    <div class="fcard"><h3>Notes <span class="faint">(optional)</span></h3><label for="note" style="position:absolute;left:-9999px">Notes</label><textarea id="note" maxlength="500" placeholder="Anything the AI should know, like when it's worst"></textarea><span class="faint" id="ncount" style="text-align:right">0/500</span></div>
+    <p id="recErr" class="faint" style="color:var(--danger)" hidden></p>
+    <button class="btn primary block" type="submit">Open the audit</button>
+    <div id="prog" class="fcard" hidden><div class="bar"><i id="pbar"></i></div><div class="steps" id="psteps"></div></div>
+  </form>`;
+}
+function profileView(){
+  const list=S.notifs.map(n=>`<div class="hz" style="grid-template-columns:1fr"><div><strong>${esc(n.text)}</strong><div class="faint">${esc(n.at)}</div></div></div>`).join("");
+  setTimeout(()=>{S.notifs.forEach(n=>n.read=true);save();},0);
+  return `<section class="panel" style="display:flex;gap:14px;align-items:center"><span class="avatar c-brand">AZ</span><div><h2>Aiman Zulkifli</h2><p class="faint">Klang Jaya, Klang · ${S.users[0].walks} walks recorded</p></div></section>
+  <section class="panel settings"><h2>Settings</h2>
+    <div class="field"><span class="flabel">E-hailing fares</span><p class="faint">Money saved uses an estimated fare for each trip, based on its distance. Correct it on a walk summary and WalkLens remembers it for that trip.</p>
+      ${Object.entries(S.fares).map(([k,v])=>`<div class="earn"><span>${esc(k.replace("|"," → "))}</span><span><strong class="mono">RM ${(+v).toFixed(2)}</strong> <button class="btn sm ghost" data-act="delfare" data-key="${esc(k)}">Remove</button></span></div>`).join("")}</div>
+    <div class="field"><label for="prefFamily">Safe Arrival contact</label><input id="prefFamily" type="text" maxlength="60" value="${esc(S.prefs.family)}"></div>
+    <p class="faint">Gets a message when you arrive, if you share a walk.</p></section>
+  <section class="panel"><h2>Updates</h2>${list||`<p class="empty">No updates yet.</p>`}</section>
+  <div class="list"><button class="btn block" data-tab="rewards">${ico.gift} Rewards and vouchers</button><button class="btn block" data-tab="walks">${ico.list} My walks</button><button class="btn block" data-tab="map">${ico.map} Township map</button><button class="btn block" data-act="logout">Log out</button><button class="btn block ghost" data-act="reset">Reset app data</button></div>`;
+}
+
+/* admin views */
+/* Demo walks logged this week by the township's other residents, added to this demo resident's own log */
+const OTHERS_WEEK={walks:186,steps:268000,rm:1116,co2:30.5};
+function impactHTML(){
+  const w=weekStats(),walks=w.walks+OTHERS_WEEK.walks,steps=w.steps+OTHERS_WEEK.steps,rm=w.rm+OTHERS_WEEK.rm,co2=w.co2+OTHERS_WEEK.co2;
+  return `<section class="panel impact"><div class="head"><div><h2>Community impact this week ${SAMPLE}</h2><p class="faint">${walks} walks logged by residents. Figures are estimates.</p></div></div>
+   <div class="kpis"><div class="kpi"><div class="n">${Math.round(steps/1000).toLocaleString("en-MY")}k</div><div class="l">Residents' steps</div></div>
+   <div class="kpi good"><div class="n">RM ${Math.round(rm).toLocaleString("en-MY")}</div><div class="l">Saved vs e-hailing</div></div>
+   <div class="kpi good"><div class="n">${co2.toFixed(1)} kg</div><div class="l">CO2 saved vs driving</div></div></div></section>`;
+}
+function agencyHTML(){
+  const live=S.hazards.filter(h=>h.status!=="Rejected"),names=[...new Set(live.map(h=>h.agency))].sort();
+  const rows=names.map(a=>{const mine=live.filter(h=>h.agency===a),fixed=mine.filter(h=>h.status==="Fixed"),open=mine.filter(h=>h.status!=="Fixed");
+    const avg=xs=>xs.length?Math.round(xs.reduce((t,h)=>t+daysOpen(h),0)/xs.length):null;
+    return {a,open:open.length,fixed:fixed.length,fix:avg(fixed),age:avg(open)};}).sort((x,y)=>y.open-x.open);
+  return `<section class="panel tblwrap"><h2>Agency scoreboard</h2><p class="faint" style="margin-bottom:8px">Who each report is waiting on. Agencies are the likely owner, to be confirmed.</p>
+   <table><thead><tr><th>Agency</th><th>Open</th><th>Fixed</th><th>Avg days to fix</th><th>Avg days open</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr><td><strong>${esc(r.a)}</strong></td><td class="n">${r.open}</td><td class="n">${r.fixed}</td><td class="n">${r.fix==null?"–":r.fix}</td><td class="n">${r.age==null?"–":r.age}</td></tr>`).join("")}</tbody></table></section>`;
+}
+function dashView(){
+  const live=S.hazards.filter(h=>h.status!=="Rejected");const fixed=live.filter(h=>h.status==="Fixed").length;
+  const avg=Math.round(S.routes.reduce((a,r)=>a+scoreOf(r.id),0)/S.routes.length);
+  const pend=S.hazards.filter(h=>h.status==="Pending review").length;
+  const byStatus=STATUSES.slice(0,5).map(st=>[st,live.filter(h=>h.status===st).length]);const maxS=Math.max(1,...byStatus.map(x=>x[1]));
+  return `<div><h1>Township overview</h1><p class="muted">Klang Jaya, Klang · all audited walking routes</p></div>
+  <div class="kpis"><div class="kpi"><div class="n">${S.routes.length}</div><div class="l">Routes audited</div></div><div class="kpi"><div class="n">${live.length}</div><div class="l">Hazards found</div></div>
+  <div class="kpi"><div class="n">${fixed}</div><div class="l">Fixed (${live.length?Math.round(fixed/live.length*100):0}%)</div></div><div class="kpi"><div class="n">${avg}</div><div class="l">Average walk score</div></div></div>
+  ${impactHTML()}
+  ${pend?`<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><strong>${pend} AI finding${pend===1?"":"s"}</strong> waiting for your review.</span><button class="btn sm primary" data-tab="review">Review now</button></div>`:""}
+  <div class="grid2">
+   <section class="panel"><h2>Routes by walk score</h2><p class="faint" style="margin-bottom:12px">Lowest first. Tap to open the audit and video.</p>
+    <div class="bars-h">${S.routes.slice().sort((a,b)=>scoreOf(a.id)-scoreOf(b.id)).map(r=>{const s=scoreOf(r.id);return `<button class="bh" data-open="${r.id}" style="border:0;background:none;padding:0;text-align:left"><span>${esc(r.name)}</span><span class="track"><i style="width:${s}%;background:${tone(s)[2]}"></i></span><span class="mono">${s}</span></button>`;}).join("")}</div></section>
+   <section class="panel"><h2>Hazards by status</h2><p class="faint" style="margin-bottom:12px">Where each AI finding is in the fix process.</p>
+    <div class="bars-h">${byStatus.map(([st,n])=>`<div class="bh"><span>${st}</span><span class="track"><i style="width:${n/maxS*100}%;background:var(--brand)"></i></span><span class="mono">${n}</span></div>`).join("")}</div></section>
+  </div>
+  ${agencyHTML()}
+  <button class="btn" data-tab="amap" style="align-self:flex-start">${ico.map} Open township map</button>`;
+}
+function reviewView(){
+  const q=S.hazards.filter(h=>h.status==="Pending review");
+  return `<div><h1>Review queue</h1><p class="muted">Watch the clip, check the AI box, then approve or reject. Rejected findings are hidden from residents.</p></div>
+  <section class="panel">${q.length?q.map(h=>{const r=route(h.route);
+    return `<div class="hz" style="grid-template-columns:1fr"><div>${hImg(h)?`<img class="hz-img" src="${hImg(h)}" alt="Video still: ${esc(h.short)}" loading="lazy">`:""}<div class="hz-top">${sevChip(h.sev)}<span class="faint">${esc(r?r.name:whereText(h))}${h.snap?" · photo report":` · <span class="mono">${mmss(h.t)}</span>`}${h.conf?` · AI ${h.conf}% sure`:""}</span></div>
+    <strong>${esc(h.title)}</strong><div class="faint">AI suggests: ${esc(h.fix)} · est. ${rm(h.cost)} · ${h.confirms} resident confirmation${h.confirms===1?"":"s"}</div>
+    <div class="hz-actions">${h.snap?"":`<button class="btn sm" data-watch="${h.id}">${ico.play} Watch clip</button>`}<button class="btn sm primary" data-act="approve" data-id="${h.id}">Approve</button><button class="btn sm" data-act="reject" data-id="${h.id}">Reject</button></div></div></div>`;}).join(""):`<p class="empty">All caught up. New AI findings appear here when residents upload walks.</p>`}</section>`;
+}
+function fixView(){
+  const list=S.hazards.filter(h=>!["Pending review","Rejected"].includes(h.status)).sort((a,b)=>(a.status==="Fixed")-(b.status==="Fixed")||priority(b)-priority(a));
+  const af=S.afterFor&&S.hazards.find(h=>h.id===S.afterFor);
+  return `<div><h1>Fix-first list</h1><p class="muted">Approved hazards ranked by danger × people walking there × resident backing (confirmations, "affects me too" and "I avoid this route").</p></div>
+  ${af?`<section class="panel" id="afterPanel" style="display:flex;flex-direction:column;gap:10px"><div class="head"><h2>Fix preview: ${esc(af.fix)}</h2><button class="btn sm ghost" data-act="closeAfter">Close</button></div>
+   <div class="ba"><figure><figcaption>Now</figcaption>${streetSVG(af.type,false)}</figure><figure><figcaption>After the fix</figcaption>${streetSVG(af.type,true)}</figure></div>
+   <p class="faint">Illustration of the fix.</p></section>`:""}
+  <section class="panel tblwrap"><table><thead><tr><th>#</th><th>Problem → fix</th><th>Route</th><th>Walkers/day</th><th>Affects me too</th><th>Avoid route</th><th>Est. cost</th><th>Status</th><th></th></tr></thead><tbody>
+  ${list.map((h,i)=>`<tr><td class="n"><strong>${i+1}</strong></td><td style="min-width:240px">${hImg(h)?`<img class="tbl-img" src="${hImg(h)}" alt="" loading="lazy">`:""}${sevChip(h.sev)} <strong>${esc(h.title)}</strong><div class="faint">→ ${esc(h.fix)}</div></td>
+   <td class="rcol">${esc(route(h.route)?route(h.route).name:whereText(h))}</td><td class="n">${h.walkers}</td><td class="n">${h.affects}</td><td class="n">${h.avoid}</td><td class="n">${rm(h.cost)}</td>
+   <td>${ddStatus(h)}</td>
+   <td class="acts">${h.snap?"":`<button class="btn sm" data-watch="${h.id}">${ico.play} Video</button>`}<button class="btn sm" data-act="after" data-id="${h.id}">Preview fix</button></td></tr>`).join("")}
+  </tbody></table></section>
+  <p class="faint">Total for open items: <strong class="mono">${rm(list.filter(h=>h.status!=="Fixed").reduce((a,h)=>a+h.cost,0))}</strong>. Costs are rough estimates to confirm with the council.</p>`;
+}
+function usersView(){
+  return `<div><h1>Users</h1><p class="muted">People who can upload walks or manage fixes.</p></div>
+  <section class="panel tblwrap"><table><thead><tr><th>Name</th><th>Role</th><th>Township</th><th>Walks</th><th>Status</th><th></th></tr></thead><tbody>
+  ${S.users.map(u=>`<tr><td><strong>${esc(u.name)}</strong></td><td>${u.role}</td><td>${esc(u.township)}</td><td class="n">${u.walks}</td><td>${u.blocked?'<span class="chip c-danger">Blocked</span>':'<span class="chip c-ok">Active</span>'}</td>
+  <td>${u.role==="Admin"?"":`<button class="btn sm" data-act="block" data-id="${u.id}">${u.blocked?"Unblock":"Block"}</button>`}</td></tr>`).join("")}</tbody></table></section>`;
+}
+
+/* ---------- walk session and instant benefits ----------
+   Health and savings figures are estimates: steps = distance / 0.75 m, calories = steps x 0.04 kcal,
+   walking speed 1.3 m/s (1.0 m/s in wheelchair or stroller mode), money saved = the e-hailing fare the
+   resident set in Profile (default RM 6 a trip), CO2 saved = 0.17 kg per km not driven.
+   The demo plays the walk 30 times faster than real time so a whole route fits in a presentation. */
+const STEP_M=0.75, KCAL_PER_STEP=0.04, CO2_PER_KM=0.17, SIM=30;
+const ADVICE={drain:"keep away from the drain edge",walkway:"no footpath here, walk facing traffic",crossing:"no zebra crossing, look both ways",
+  blocked:"path blocked, go around carefully",shade:"no shade, carry water",ramp:"kerb with no ramp",light:"dark stretch, stay visible"};
+let WALK=null,walkTimer=0;
+/* e-hailing fare for a trip, used for "saved vs e-hailing". A fare the resident corrected for this exact
+   trip wins. Otherwise it's an estimate from distance: car routes run about 1.4 times the walking
+   distance, priced at RM 3.00 plus RM 1.20 per km with a RM 6.00 minimum. These are our rough
+   assumptions, not Grab's prices, so the app labels the figure as an estimate. */
+const FARE={base:3,perKm:1.2,min:6,road:1.4};
+const fareKey=(from,to)=>from+"|"+to;
+function fareFor(from,to,walkM){const own=S.fares[fareKey(from,to)];if(own!=null)return {rm:own,own:true};
+  return {rm:Math.round(Math.max(FARE.min,FARE.base+FARE.perKm*walkM/1000*FARE.road)*10)/10,own:false};}
+let FAREEDIT=false;
+function walkStats(dist,speed){const steps=Math.round(dist/STEP_M);
+  return {dist:Math.round(dist),steps,kcal:Math.round(steps*KCAL_PER_STEP),mins:Math.max(1,Math.round(dist/speed/60)),
+    rm:+S.prefs.ehail||0,co2:+(dist/1000*CO2_PER_KM).toFixed(2),pts:10+Math.floor(dist/100)};}
+/* hazards in walking order, each at its distance from the start */
+function walkMarks(p,startNode){
+  const marks=[];let node=startNode,base=0;
+  p.edges.forEach(e=>{
+    const fwd=e.a===node;node=fwd?e.b:e.a;if(e.train)return;
+    const r=route(e.route);
+    hazOf(e.route).filter(h=>h.status!=="Fixed").forEach(h=>{const f=hazFrac(h);marks.push({at:base+(fwd?f:1-f)*r.len,h});});
+    base+=r.len;
+  });
+  return marks.sort((a,b)=>a.at-b.at);
+}
+/* the walking pieces of a trip, each with its map points in walking order and its length in metres */
+function walkSegs(p,startNode){
+  const segs=[];let node=startNode;
+  p.edges.forEach(e=>{const fwd=e.a===node;node=fwd?e.b:e.a;if(e.train)return;const r=route(e.route);
+    segs.push({pts:fwd?r.pts:r.pts.slice().reverse(),len:r.len});});
+  return segs;
+}
+/* map position after walking dist metres, plus every map point already passed (for the walked line) */
+function walkPos(dist){
+  const done=[];let left=dist;
+  for(const sg of WALK.segs){
+    if(left<=sg.len){const f=sg.len?left/sg.len:1,at=polyAt(sg.pts,f);
+      let tot=0;const seg=[];for(let i=1;i<sg.pts.length;i++){const d=Math.hypot(sg.pts[i][0]-sg.pts[i-1][0],sg.pts[i][1]-sg.pts[i-1][1]);seg.push(d);tot+=d;}
+      let acc=0;done.push(sg.pts[0]);for(let i=1;i<sg.pts.length;i++){acc+=seg[i-1];if(acc/tot<f)done.push(sg.pts[i]);else break;}
+      done.push(at);return {at,done};}
+    done.push(...sg.pts);left-=sg.len;
+  }
+  const last=WALK.segs[WALK.segs.length-1].pts;return {at:last[last.length-1],done};
+}
+/* Walking view: the map is turned so the way you're heading points up, then tilted back like a
+   navigation app, with your arrow fixed near the bottom. The Leaflet map is drawn into an oversized
+   inner layer so the tilted edges never show blank space. */
+function walkMapHTML(){return `<div class="lwalk" aria-label="Live map of your walk, facing the way you are walking"><div class="lw-inner" data-lmap="walk"></div>
+  <span class="lw-you" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="var(--you)" opacity=".2"/><path d="M17 5 L26 27 L17 22 L8 27 Z" fill="var(--you)" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></span>
+  <span class="lw-attr">© OpenStreetMap</span></div>`;}
+/* compass bearing (0 = north, clockwise) of the walk at a distance, in degrees */
+function walkBearing(dist){const a=walkPos(Math.max(0,dist-4)).at,b=walkPos(Math.min(WALK.p.walkM,dist+8)).at;return Math.atan2(b[0]-a[0],-(b[1]-a[1]))*180/Math.PI;}
+/* turn the map smoothly, the short way round */
+function setBearing(deg){if(!WALK)return;const cur=WALK.bear==null?deg:WALK.bear;let d=((deg-cur)%360+540)%360-180;WALK.bear=cur+d;
+  const el=document.querySelector(".lw-inner");if(el)el.style.setProperty("--bear",(-WALK.bear)+"deg");}
+function startWalk(kind){
+  const plan=planRoutes();if(plan.none)return;
+  const p=kind==="fastest"?plan.fastest:plan.safest;
+  if(!p.walkM){toast("No walking on this trip. Take the LRT.");return;}
+  const speed=S.nav.modes.wheel?WHEEL_SPEED:WALK_SPEED;
+  WALK={kind,p,from:S.nav.from,to:S.nav.to,speed,marks:walkMarks(p,plan.a),segs:walkSegs(p,plan.a),dist:0,last:Date.now(),share:false,done:false};
+  clearInterval(walkTimer);walkTimer=setInterval(tickWalk,250);
+  S.tab="walk";save();render();window.scrollTo(0,0);
+}
+function tickWalk(){
+  if(!WALK||WALK.done){clearInterval(walkTimer);return;}
+  /* the replay slows to 6 times real speed from 60 m before a hazard to 15 m after it, so the warning can be read */
+  const now=Date.now(),near=WALK.marks.some(m=>m.at-WALK.dist<=60&&m.at-WALK.dist>-15);
+  WALK.dist=Math.min(WALK.p.walkM,WALK.dist+(now-WALK.last)/1000*(near?6:SIM)*WALK.speed);WALK.last=now;
+  if(WALK.dist>=WALK.p.walkM){finishWalk();return;}
+  drawWalk();
+}
+function upcomingHTML(){
+  const next=WALK.marks.filter(m=>m.at>WALK.dist).slice(0,2);
+  return next.length?next.map((m,i)=>`<div class="up ${m.h.sev}"><span class="chip ${m.h.sev==="danger"?"c-danger":"c-warn"}">${Math.round(m.at-WALK.dist)} m</span><span><strong>${esc(m.h.short)}</strong> in ${Math.round(m.at-WALK.dist)} m, ${ADVICE[m.h.type]||"take care"} ${statusChip(m.h.status)}</span></div>`).join(""):`<p class="faint">No more hazards on this route. Nearly there.</p>`;
+}
+function drawWalk(){
+  if(S.tab!=="walk"||!$("#wDist"))return;
+  const st=walkStats(WALK.dist,WALK.speed),secs=Math.round(WALK.dist/WALK.speed);
+  $("#wTime").textContent=Math.floor(secs/60)+":"+String(secs%60).padStart(2,"0");
+  $("#wDist").textContent=st.dist;$("#wSteps").textContent=st.steps.toLocaleString("en-MY");$("#wKcal").textContent=st.kcal;
+  $("#wBar").style.width=(WALK.dist/WALK.p.walkM*100)+"%";
+  $("#wNext").innerHTML=upcomingHTML();
+  /* hazard within 45 m: show it big, above the stats */
+  const nx=WALK.marks.find(m=>m.at-WALK.dist>-15),al=$("#wAlert");
+  if(al){if(nx&&nx.at-WALK.dist<=60){const m=Math.max(0,Math.round(nx.at-WALK.dist));al.hidden=false;al.className="walert "+nx.h.sev;
+      al.innerHTML=`<span class="wa-ico" aria-hidden="true">!</span><div><strong>${m?`${esc(nx.h.short)} in ${m} m`:`${esc(nx.h.short)} here`}</strong><br>${esc((ADVICE[nx.h.type]||"take care").replace(/^./,c=>c.toUpperCase()))}</div>`;}
+    else al.hidden=true;}
+  if(WMAP&&WMAP.map){const pos=walkPos(WALK.dist),ll=toLL(pos.at);WMAP.you.setLatLng(ll);WMAP.done.setLatLngs(pos.done.map(toLL));WMAP.map.panTo(ll,{animate:false});setBearing(walkBearing(WALK.dist));
+    WALK.marks.forEach((m,i)=>{const mk=WMAP.marks[i];if(mk)mk.setOpacity(m.at<=WALK.dist?.3:1);});}
+}
+function walkView(){
+  if(!WALK){S.tab="navigate";return navigateView();}
+  return `<div><button class="btn sm ghost" data-tab="navigate">← Navigate</button></div>
+  <section class="walkhead"><span class="chip ${WALK.kind==="fastest"?"c-brand":"c-ok"}">${WALK.kind==="fastest"?"Fastest":"Safest"} route</span><h1>Walking to ${esc(WALK.to)}</h1>
+   <div class="bar"><i id="wBar"></i></div></section>
+  <section class="wmapbox">${walkMapHTML()}<span class="m-badge">Demo walk, not live GPS</span></section>
+  <div id="wAlert" class="walert" role="alert" hidden></div>
+  <div class="wstats"><div class="kpi"><div class="n mono" id="wTime">0:00</div><div class="l">Time</div></div><div class="kpi"><div class="n mono"><span id="wDist">0</span> m</div><div class="l">of ${WALK.p.walkM} m</div></div>
+   <div class="kpi"><div class="n mono" id="wSteps">0</div><div class="l">Steps (estimate)</div></div><div class="kpi"><div class="n mono" id="wKcal">0</div><div class="l">kcal (estimate)</div></div></div>
+  <section class="panel"><h2>Coming up</h2><div id="wNext" class="list" style="gap:8px">${upcomingHTML()}</div></section>
+  <button class="btn block share ${WALK.share?"on":""}" data-act="sharewalk" aria-pressed="${WALK.share}">${WALK.share?"Sharing your walk with "+esc(S.prefs.family):"Share with family"}</button>
+  <div class="list"><button class="btn primary block" data-act="finishwalk">I've arrived</button>
+   <button class="btn block" data-tab="snap">${ico.video.replace(/var\(--brand\)/g,"currentColor").replace('width="34" height="34"','width="18" height="18"')} Report a problem on the way</button></div>`;
+}
+function finishWalk(){
+  if(!WALK||WALK.done)return;
+  WALK.done=true;clearInterval(walkTimer);
+  const st=walkStats(WALK.dist,WALK.speed),at=new Date(),fare=fareFor(WALK.from,WALK.to,WALK.p.walkM);st.rm=fare.rm;
+  const entry={id:"w"+Date.now(),fareOwn:fare.own,walkM:WALK.p.walkM,date:isoDay(0),from:WALK.from,to:WALK.to,kind:WALK.kind,...st,at:clock(at),shared:WALK.share};
+  S.walksLog.push(entry);S.lastWalk=entry;
+  addPoints(st.pts,`Walk to ${WALK.to}`);
+  WALK=null;
+  if(S.tab==="walk"){S.tab="walkdone";save();render();window.scrollTo(0,0);}else{save();toast("Walk finished. +"+st.pts+" WalkPoints");}
+}
+function walkDoneView(){
+  const w=S.lastWalk;if(!w){S.tab="navigate";return navigateView();}
+  return `<section class="done"><span class="chip c-ok">Walk complete</span><h1>You made it to ${esc(w.to)}</h1><p class="muted">${esc(w.from)} → ${esc(w.to)} · arrived ${esc(w.at)}</p></section>
+  <div class="sumgrid">
+   <div class="kpi"><div class="n mono">${w.steps.toLocaleString("en-MY")}</div><div class="l">Steps <span class="est">estimate</span></div></div>
+   <div class="kpi"><div class="n mono">${w.kcal}</div><div class="l">kcal burned <span class="est">estimate</span></div></div>
+   <div class="kpi"><div class="n mono">${w.mins}</div><div class="l">Minutes active</div></div>
+   <div class="kpi good fare"><div class="n mono">RM ${w.rm.toFixed(2)}</div><div class="l">Saved vs e-hailing ${w.fareOwn?"":'<span class="est">estimate</span>'}</div>
+     ${FAREEDIT?`<form id="fareForm" class="fare-form"><label for="fareAmt">What would this ride cost? (RM)</label><div class="locin"><input id="fareAmt" type="number" min="0" step="0.1" inputmode="decimal" value="${w.rm.toFixed(2)}"><button class="btn sm primary" type="submit">Save</button></div></form>`
+       :`<button class="btn sm ghost" data-act="editfare">Edit fare</button>`}</div>
+   <div class="kpi good"><div class="n mono">${w.co2} kg</div><div class="l">CO2 saved vs driving</div></div>
+   <div class="kpi pts"><div class="n mono">+${w.pts}</div><div class="l">WalkPoints</div></div></div>
+  ${w.shared?`<section class="panel safe"><span class="chip c-ok">Safe Arrival</span><p>Message to ${esc(S.prefs.family)}:</p><blockquote>Aiman arrived safely at ${esc(w.to)}, ${esc(w.at)}</blockquote></section>`:""}
+  <p class="faint">Steps use 0.75 m per step and calories 0.04 kcal per step. ${w.fareOwn?`Money saved uses the fare you set for this trip.`:`Money saved uses an estimated e-hailing fare for this distance. Tap Edit fare if yours is different; WalkLens remembers it for this trip.`}</p>
+  <div class="list"><button class="btn primary block" data-tab="home">Back to Home</button><button class="btn block" data-tab="navigate">Plan another walk</button></div>`;
+}
+/* local calendar day as YYYY-MM-DD, offset by whole days */
+function isoDay(off){const d=new Date();d.setDate(d.getDate()+off);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function weekStats(){
+  const from=isoDay(-6),wk=S.walksLog.filter(w=>w.date>=from);
+  const days=new Set(S.walksLog.map(w=>w.date));let streak=0,off=days.has(isoDay(0))?0:-1;
+  while(days.has(isoDay(off))){streak++;off--;}
+  return {walks:wk.length,steps:wk.reduce((a,w)=>a+w.steps,0),rm:wk.reduce((a,w)=>a+w.rm,0),co2:wk.reduce((a,w)=>a+w.co2,0),streak};
+}
+function addPoints(n,why){S.points=(S.points||0)+n;S.pointsLog.unshift({pts:n,text:why,at:isoDay(0)});}
+
+/* ---------- AI Snap & Route ---------- */
+const SNAP_CLASSES=[
+  {type:"drain",label:"Open drain",sev:"danger",fix:"Cover the drain with a grating and pave a 1.5 m footpath",cost:45000},
+  {type:"crossing",label:"Road crossing with no zebra crossing",sev:"danger",fix:"Zebra crossing with kerb ramps",cost:25000},
+  {type:"walkway",label:"Footpath ends, walkers pushed onto the road",sev:"danger",fix:"Continue the footpath with a raised kerb",cost:100000},
+  {type:"blocked",label:"Path blocked",sev:"warn",fix:"Clear the obstruction and add bollards",cost:5000},
+  {type:"ramp",label:"Kerb with no ramp",sev:"warn",fix:"Add a kerb ramp",cost:8000},
+  {type:"light",label:"Broken or missing street light",sev:"warn",fix:"Replace the street light",cost:5000}
+];
+/* sample photos are real stills from the Klang Jaya walk video */
+/* each sample is placed where it was filmed on the real walk */
+const SNAP_SAMPLES=[{img:"media/frames/t5.jpg",type:"drain",at:["r1",5]},{img:"media/frames/t33.jpg",type:"crossing",at:["r1",33]},{img:"media/frames/t114.jpg",type:"blocked",at:["r2",11]}];
+let SNAP=null;
+/* classifyPhoto: the one place the photo is "understood".
+   Demo version: only the three sample photos have a prepared answer. Any other photo returns null, and the
+   person says what the problem is. The app never guesses. Nothing leaves the browser.
+   Real version: send the image to a vision API from a small server that holds the key. The reply must be
+   allowed to say that there is no hazard. The key must never be in this page. */
+function classifyPhoto(input){
+  return new Promise(res=>setTimeout(()=>{
+    const c=input.hint&&SNAP_CLASSES.find(x=>x.type===input.hint);
+    res(c?{...c,agency:agencyFor(c.type)}:null);
+  },input.hint?1200:300));
+}
+/* shrink a photo so the demo can keep it in browser storage */
+function shrinkPhoto(file){
+  return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{
+    const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.72));};im.src=fr.result;};fr.readAsDataURL(file);});
+}
+function runSnap(img,meta,pos){
+  const at=pos||YOU.slice(),near=nearestWalk(at);
+  SNAP={img,stage:"checking",pos:at,posName:pos?null:"My current location",choice:near?near.r.id:null,q:""};render();
+  classifyPhoto(meta).then(r=>{if(!SNAP)return;SNAP.stage=r?"result":"pick";SNAP.result=r;render();});
+}
+function snapView(){
+  const back="";
+  if(!SNAP)return `${back}<div><h1>Snap a problem</h1><p class="muted">Take a photo of something unsafe on your walk. WalkLens shows who is likely responsible and drafts the report for you. In this demo, AI results are prepared for the sample photos only.</p></div>
+    <section class="panel snap-drop"><label class="btn primary" for="snapFile">${ico.video.replace(/var\(--brand\)/g,"currentColor").replace('width="34" height="34"','width="18" height="18"')} Take or choose a photo<input id="snapFile" type="file" accept="image/*" capture="environment" hidden></label>
+      <p class="faint">No photo handy? Try a sample from the Klang Jaya walk.</p>
+      <div class="snap-samples">${SNAP_SAMPLES.map((x,i)=>`<button class="snap-sample" data-snapsample="${i}" aria-label="Use sample photo ${i+1}"><img src="${x.img}" alt=""></button>`).join("")}</div></section>
+    <p class="faint">Don't photograph people's faces up close.</p>`;
+  if(SNAP.stage==="checking")return `${back}<section class="panel snap-res"><img class="snap-img" src="${SNAP.img}" alt="Your photo"><p><strong>Checking the photo…</strong></p><div class="bar"><i class="indet"></i></div></section>`;
+  if(SNAP.stage==="pick")return `${back}<section class="panel snap-res"><img class="snap-img" src="${SNAP.img}" alt="Your photo">
+    <h2>What's the problem?</h2><p class="muted">This demo can't analyse new photos yet, so it won't guess. Choose what you see.</p>
+    <div class="list" style="gap:8px">${SNAP_CLASSES.map((c,i)=>`<button class="btn block" data-snappick="${i}">${esc(c.label)}</button>`).join("")}<button class="btn block ghost" data-snappick="none">No hazard here</button></div></section>`;
+  const r=SNAP.result;
+  return `${back}<section class="panel snap-res"><img class="snap-img" src="${SNAP.img}" alt="Your photo">
+    <div class="hz-top"><span class="chip c-accent">${r.manual?"Chosen by you":"Example AI result"}</span>${sevChip(r.sev)}</div>
+    <h2>${esc(r.label)}, ${r.sev==="danger"?"high danger":"needs work"}</h2>
+    <dl class="snapdl"><div><dt>Likely responsible</dt><dd>${esc(r.agency)} <span class="est">estimate</span></dd></div><div><dt>Suggested fix</dt><dd>${esc(r.fix)}</dd></div></dl></section>
+  <form id="snapForm" class="fcard" novalidate><h3>Your report</h3><p class="faint">Check it, then send. You can edit anything.</p>
+    <div class="field"><label for="snapTitle">What's wrong</label><input id="snapTitle" type="text" maxlength="120" value="${esc(SNAP.title!=null?SNAP.title:r.label)}"></div>
+    <div class="field">${snapWhere()}</div>
+    <div class="field"><label for="snapNote">Anything else <span class="faint">(optional)</span></label><textarea id="snapNote" maxlength="300" placeholder="Like when it's worst, or how long it's been there">${esc(SNAP.note||"")}</textarea></div>
+    <button class="btn primary block" type="submit">Confirm and send</button><button class="btn block ghost" type="button" data-act="snapretake">Retake photo</button></form>`;
+}
+function snapWalkList(){
+  const q=(SNAP.q||"").trim().toLowerCase(),near=nearestWalk(SNAP.pos);
+  const list=S.routes.filter(r=>!q||[r.name,r.from,r.to].join(" ").toLowerCase().includes(q));
+  if(!list.length)return `<p class="faint">No recorded walk matches "${esc(SNAP.q)}". Use the option below to pin it on the map instead.</p>`;
+  return list.map(r=>`<button type="button" class="wopt" data-snapwalk="${r.id}" aria-pressed="${SNAP.choice===r.id}"><span><strong>${esc(r.name)}</strong>${near&&near.r.id===r.id?' <span class="chip c-ok">Near you</span>':""}<br><span class="faint">${esc(r.from)} → ${esc(r.to)}</span></span></button>`).join("");
+}
+function snapWhere(){
+  const pinned=SNAP.choice==="pin",n=SNAP.posName||placeName(SNAP.pos),m=pinned&&nearestWalk(SNAP.pos);
+  return `<label for="snapWalkQ" class="flabel">Which walk is it on?</label>
+    <div class="msearch">${ico.search}<input id="snapWalkQ" type="search" placeholder="Search recorded walks, like Klang Jaya or masjid" value="${esc(SNAP.q||"")}" autocomplete="off"></div>
+    <div id="snapWalks" class="walkpick">${snapWalkList()}</div>
+    <button type="button" class="wopt other" data-act="snapstandalone" aria-pressed="${pinned}"><span><strong>Not on a recorded walk?</strong><br><span class="faint">Pin it on the map anyway</span></span></button>
+    ${pinned?`<div class="where off"><strong>${esc(n?(n==="My current location"?n:"Near "+n):"Dropped pin")}</strong><span>No recorded walk here yet. It will show as its own report on the map and in Community.</span>
+      ${m?`<button type="button" class="btn sm" data-snapwalk="${m.r.id}">This spot is on "${esc(m.r.name)}". Add it there</button>`:""}</div>
+      <div class="where-act"><button type="button" class="btn sm" data-act="snaploc">${ico.locate.replace(/var\(--brand-ink\)/g,"currentColor")} Use my location</button><button type="button" class="btn sm" data-act="snappin" aria-pressed="${!!SNAP.pinning}">${ico.pinpt} ${SNAP.pinning?"Close map":"Pin on the map"}</button></div>
+      ${SNAP.pinning?`<p class="faint">Tap where the problem is.</p><div class="mapbox" style="position:relative">${pickerSVG()}</div>`:""}`:""}
+    <p id="snapErr" class="faint" style="color:var(--danger)" hidden></p>`;
+}
+/* keep what the resident typed when the form redraws */
+function keepSnapDraft(){if(!SNAP)return;const t=$("#snapTitle"),n=$("#snapNote");if(t)SNAP.title=t.value;if(n)SNAP.note=n.value;}
+function sendSnap(){
+  const r=SNAP.result,title=($("#snapTitle").value||r.label).trim();
+  if(!SNAP.choice){const e=$("#snapErr");e.textContent="Choose the walk it's on, or pin it on the map.";e.hidden=false;return;}
+  /* on a chosen walk the photo sits at the closest point of that walk to where it was taken */
+  const w=SNAP.choice==="pin"?null:projectOnRoute(route(SNAP.choice),SNAP.pos);
+  const h={id:"s"+Date.now(),route:w?w.r.id:null,t:w?Math.round(w.f*w.r.dur):null,pos:w?w.pt.map(Math.round):SNAP.pos.slice(),type:r.type,short:r.label.split(",")[0],title,sev:r.sev,fix:r.fix,cost:r.cost,walkers:200,confirms:0,
+    status:"Pending review",reported:isoDay(0),snap:true,photo:SNAP.img,note:$("#snapNote").value.trim(),agency:r.agency};
+  fillHazard(h);S.hazards.push(h);S.follow.push(h.id);addPoints(5,"Sent a photo report");
+  notify(`Your report "${title}" was sent. The township team will check it, and you'll hear when it moves.`);
+  SNAP=null;S.tab="reports";S.feedFilter="following";save();render();window.scrollTo(0,0);toast("Report sent. +5 WalkPoints");
+}
+
+/* ---------- rewards ---------- */
+/* demo vouchers; shop names are placeholders for SDP township partners */
+const VOUCHERS=[
+  {id:"v1",shop:"Township kopitiam",offer:"RM3 off any drink",pts:120},
+  {id:"v2",shop:"SDP township parking",offer:"RM5 off parking",pts:200},
+  {id:"v3",shop:"Shoplot bakery",offer:"Free kuih set",pts:150},
+  {id:"v4",shop:"Township pharmacy",offer:"RM10 off a health check",pts:400}
+];
+const EARN=[["Finish a walk","10 + 1 per 100 m"],["Send a photo report","5"],["Report confirmed by the township team","20"],["Say a report affects you, flag a route or comment","2 each"]];
+function rewardsView(){
+  const pts=S.points||0;
+  return `<div><h1>Rewards</h1><p class="muted">Earn WalkPoints for walking and for helping fix the township. Spend them at township shops.</p></div>
+  <section class="hero ptsbox"><p>Your WalkPoints</p><div class="big mono">${pts.toLocaleString("en-MY")}</div><p>${S.redeemed.length} voucher${S.redeemed.length===1?"":"s"} redeemed</p></section>
+  <section class="panel"><h2>Vouchers</h2><p class="faint">From shops in your township.</p>
+   <div class="list" style="margin-top:10px">${VOUCHERS.map(v=>{const got=S.redeemed.find(x=>x.id===v.id);
+     return `<div class="voucher"><div style="min-width:0"><strong>${esc(v.offer)}</strong><div class="faint">${esc(v.shop)}</div>${got?`<div class="code mono">Code ${esc(got.code)}</div>`:""}</div>
+       ${got?'<span class="chip c-ok">Redeemed</span>':pts>=v.pts?`<button class="btn sm primary" data-redeem="${v.id}">${v.pts} pts</button>`:`<button class="btn sm" disabled>Need ${v.pts-pts} more</button>`}</div>`;}).join("")}</div></section>
+  <section class="panel"><h2>How to earn</h2><div class="list" style="gap:6px;margin-top:8px">${EARN.map(([a,b])=>`<div class="earn"><span>${a}</span><strong class="mono">+${b}</strong></div>`).join("")}</div></section>
+  <section class="panel"><h2>Points history</h2>${S.pointsLog.map(l=>`<div class="earn"><span>${esc(l.text)}<br><span class="faint">${fmtDate(l.at)}</span></span><strong class="mono ${l.pts<0?"neg":"pos"}">${l.pts>0?"+":""}${l.pts}</strong></div>`).join("")}</section>`;
+}
+function redeem(id){
+  const v=VOUCHERS.find(x=>x.id===id);if(!v||S.points<v.pts||S.redeemed.some(x=>x.id===id))return;
+  const code="WL-"+(hash(id+Date.now())%9000+1000);
+  S.redeemed.push({id,code,at:isoDay(0)});addPoints(-v.pts,"Redeemed: "+v.offer);
+  toast("Redeemed. Show code "+code+" at the counter.");
+}
+/* ---------- safety: walk buddies and live alerts (demo data) ---------- */
+const BUDDIES={fastest:{n:3,when:"Friday at 12:45"},safest:{n:2,when:"Friday at 12:40"}};
+/* A demo alert on the Klang Jaya walk. The real version would come from residents' live reports and
+   council or rapidKL notices; while it is active the planner adds a heavy cost to that piece, so the
+   recommended route moves to the covered path via Bandar Bukit Tinggi. */
+const ALERT={route:"r1",text:"Flooding at the underpass, reported 10 min ago",extra:2000};
+
+/* ---------- pre-build audit (admin) ----------
+   A drawn township plan that AI residents "walk" from home to the LRT station, dropping a numbered pin
+   wherever the plan would make the walk hard. Results are simulated from the drawing below. The real
+   version would send the plan image to the Gemini vision API (from a server that holds the key) with
+   each persona's needs, and get back the problems and their positions on the plan. */
+const PB_PERSONAS=[
+  {id:"elder",name:"Elderly resident",color:"#1E7A4C",path:[[90,430],[90,340],[300,340],[300,262],[640,262],[640,150]],
+    issues:[{at:[300,340],issue:"1.1 km to the station with no seating or shade",fix:"Add three shaded benches along Jalan Precinct 3"}]},
+  {id:"wheel",name:"Wheelchair user",color:"#1D6FD8",path:[[190,440],[190,340],[300,340],[300,262],[640,262],[640,150]],
+    issues:[{at:[190,355],issue:"Kerb at the main gate has no ramp",fix:"Add a kerb ramp at the main gate"},{at:[640,185],issue:"Footbridge to the station has stairs only",fix:"Add a lift or ramp to the footbridge"}]},
+  {id:"student",name:"Student",color:"#6E4BB5",path:[[150,250],[230,250],[230,180],[420,180],[420,262],[640,262],[640,150]],
+    issues:[{at:[330,180],issue:"Back lane past the school has no street lighting",fix:"Light the lane with eight poles"}]},
+  {id:"friday",name:"Friday worshipper",color:"#C2410C",path:[[640,150],[640,262],[470,262],[470,400]],
+    issues:[{at:[470,262],issue:"Shortest way to the mosque crosses a 4-lane road with no crossing",fix:"Add a signalised crossing at the junction"}]},
+  {id:"parent",name:"Parent with stroller",color:"#B8337A",path:[[260,440],[260,340],[560,340],[560,262],[640,262],[640,150]],
+    issues:[{at:[560,320],issue:"Pavement narrows to 0.9 m at the shoplots",fix:"Widen the pavement to 1.8 m"},{at:[420,340],issue:"No shade along the park edge",fix:"Plant shade trees along the park"}]}
+];
+let PB={chosen:PB_PERSONAS.map(p=>p.id),state:"idle",t:0,raf:0};
+function pbPlanSVG(){
+  return `<svg id="pbplan" viewBox="0 62 800 438" role="img" aria-label="Township plan: homes, roads, LRT station, mosque, school and shops" style="width:100%;height:auto;display:block">
+  <rect width="800" height="500" fill="#E7F1E2"/>
+  <rect x="0" y="244" width="800" height="36" fill="#C8CFCB"/><line x1="0" y1="262" x2="800" y2="262" stroke="#fff" stroke-width="2" stroke-dasharray="14 10"/>
+  <rect x="0" y="92" width="800" height="10" fill="#7C6CC4"/><text x="16" y="86" font-size="13" font-weight="700" fill="#5B4BB5">LRT Shah Alam Line</text>
+  <g fill="#DDE3DF"><rect x="222" y="120" width="16" height="124"/><rect x="412" y="120" width="16" height="124"/><rect x="292" y="280" width="16" height="160"/><rect x="552" y="280" width="16" height="60"/><rect x="40" y="332" width="560" height="16"/><rect x="462" y="280" width="16" height="110"/></g>
+  <rect x="600" y="104" width="80" height="56" rx="8" fill="#5B4BB5"/><text x="640" y="138" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">LRT station</text>
+  <rect x="268" y="130" width="120" height="44" rx="6" fill="#F3D9A4"/><text x="328" y="157" text-anchor="middle" font-size="13" font-weight="700" fill="#7A5A12">School</text>
+  <rect x="500" y="290" width="44" height="40" rx="4" fill="#F1C5C9"/><rect x="574" y="290" width="44" height="40" rx="4" fill="#F1C5C9"/><text x="560" y="314" text-anchor="middle" font-size="12" font-weight="700" fill="#8C2A35">Shops</text>
+  <rect x="440" y="392" width="64" height="52" rx="8" fill="#fff" stroke="#5B4BB5" stroke-width="2"/><text x="472" y="423" text-anchor="middle" font-size="12" font-weight="800" fill="#5B4BB5">Mosque</text>
+  <rect x="330" y="356" width="100" height="60" rx="10" fill="#B9DDB0"/><text x="380" y="391" text-anchor="middle" font-size="12" font-weight="700" fill="#2F6B2A">Park</text>
+  ${[0,1,2,3,4].map(c=>[0,1].map(r=>`<rect x="${40+c*55}" y="${370+r*50}" width="40" height="34" rx="4" fill="#E4D6C8"/>`).join("")).join("")}
+  <text x="40" y="490" font-size="12" font-weight="700" fill="#6B5A48">Homes · Precinct 3</text>
+  ${PB_PERSONAS.filter(p=>PB.chosen.includes(p.id)).map(p=>`<polyline points="${p.path.map(q=>q.join(",")).join(" ")}" fill="none" stroke="${p.color}" stroke-width="3" stroke-dasharray="6 6" opacity="${PB.state==="idle"?0:.55}"/>`).join("")}
+  <g id="pbpins">${PB.state==="done"?pbPins().map((x,i)=>pbPin(x,i,true)).join(""):""}</g>
+  <g id="pbwalkers">${PB.state!=="idle"?PB_PERSONAS.filter(p=>PB.chosen.includes(p.id)).map(p=>`<circle id="pbw-${p.id}" r="9" cx="${p.path[PB.state==="done"?p.path.length-1:0][0]}" cy="${p.path[PB.state==="done"?p.path.length-1:0][1]}" fill="${p.color}" stroke="#fff" stroke-width="3"/>`).join(""):""}</g></svg>`;
+}
+const pbPins=()=>PB_PERSONAS.filter(p=>PB.chosen.includes(p.id)).flatMap(p=>p.issues.map(x=>({...x,who:p.name,color:p.color})));
+const pbPin=(x,i,still)=>`<g class="pbpin${still?" still":""}"><circle cx="${x.at[0]}" cy="${x.at[1]}" r="13" fill="${x.color}" stroke="#fff" stroke-width="3"/><text x="${x.at[0]}" y="${x.at[1]+5}" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">${i+1}</text></g>`;
+/* position along a path at fraction f (0 to 1), and how far along each issue sits */
+function pbAt(path,f){let tot=0;const seg=[];for(let i=1;i<path.length;i++){const d=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);seg.push(d);tot+=d;}
+  let left=Math.min(1,Math.max(0,f))*tot;for(let i=0;i<seg.length;i++){if(left<=seg[i]){const k=seg[i]?left/seg[i]:0;return [path[i][0]+(path[i+1][0]-path[i][0])*k,path[i][1]+(path[i+1][1]-path[i][1])*k];}left-=seg[i];}return path[path.length-1];}
+function pbFrac(path,pt){let tot=0,best=0,bd=1e9,acc=0;const seg=[];for(let i=1;i<path.length;i++){const d=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);seg.push(d);tot+=d;}
+  for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],L=seg[i-1]||1,k=Math.max(0,Math.min(1,((pt[0]-a[0])*(b[0]-a[0])+(pt[1]-a[1])*(b[1]-a[1]))/(L*L)));
+    const d=Math.hypot(a[0]+(b[0]-a[0])*k-pt[0],a[1]+(b[1]-a[1])*k-pt[1]);if(d<bd){bd=d;best=acc+k*L;}acc+=L;}return best/tot;}
+function runPrebuild(){
+  if(!PB.chosen.length){toast("Pick at least one AI resident");return;}
+  cancelAnimationFrame(PB.raf);PB.state="running";render();
+  const walkers=PB_PERSONAS.filter(p=>PB.chosen.includes(p.id)),all=pbPins(),dropped=new Set(),start=performance.now(),DUR=6500;
+  const still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const step=now=>{
+    const f=still?1:Math.min(1,(now-start)/DUR);
+    walkers.forEach(p=>{const c=document.getElementById("pbw-"+p.id);if(!c)return;const q=pbAt(p.path,f);c.setAttribute("cx",q[0]);c.setAttribute("cy",q[1]);
+      p.issues.forEach(x=>{const i=all.findIndex(y=>y.issue===x.issue);if(!dropped.has(i)&&pbFrac(p.path,x.at)<=f){dropped.add(i);const g=document.getElementById("pbpins");if(g)g.insertAdjacentHTML("beforeend",pbPin(all[i],i));}});});
+    const n=document.getElementById("pbcount");if(n)n.textContent=dropped.size;
+    if(f<1)PB.raf=requestAnimationFrame(step);else{PB.state="done";render();}
+  };
+  PB.raf=requestAnimationFrame(step);
+}
+function preView(){
+  const pins=pbPins(),score=Math.max(20,100-pins.length*9),t=tone(score);
+  return `<div><h1>Pre-build audit ${SAMPLE}</h1><p class="muted">Test a township plan before it's built. AI residents walk from home to the station on the plan and flag problems while they're still cheap to fix. This demo uses a sample plan and prepared results.</p></div>
+  <div class="pb-wrap"><section class="panel pb-ctl">
+    <div class="field"><span class="flabel">Township plan</span><div class="dd-static">Precinct 3 masterplan (Rev C)</div></div>
+    <div class="field"><span class="flabel">AI residents</span><div class="modes">${PB_PERSONAS.map(p=>`<button class="mchip" data-pbp="${p.id}" aria-pressed="${PB.chosen.includes(p.id)}" ${PB.state==="running"?"disabled":""}><i class="pbdot" style="background:${p.color}"></i>${p.name}</button>`).join("")}</div></div>
+    <div><button class="btn primary" data-act="pbrun" ${PB.state==="running"?"disabled":""}>${PB.state==="running"?`Walking the plan… <span id="pbcount">0</span> problems found`:PB.state==="done"?"Run audit again":"Run audit"}</button></div>
+  </section>
+  <section class="panel pb-plan">${pbPlanSVG()}</section></div>
+  ${PB.state==="done"?`<section class="panel pb-sum"><div class="pb-score"><span class="score ${t[0]}">${score}</span><div><strong>Plan walk score</strong><br><span class="chip ${t[0]}">${t[1]}</span></div></div>
+     <div class="pb-score"><b class="mono" style="font-size:1.6rem">${pins.length}</b><div><strong>Problems found</strong><br><span class="faint">by ${PB.chosen.length} AI resident${PB.chosen.length===1?"":"s"}</span></div></div>
+     <p class="note">Fixing these on the plan costs design time only. After construction, each one becomes a retrofit project.</p></section>
+   <section class="panel tblwrap"><table><thead><tr><th>#</th><th>AI resident</th><th>Problem</th><th>Fix on the drawing</th></tr></thead><tbody>
+     ${pins.map((x,i)=>`<tr><td class="n"><span class="num" style="background:${x.color}">${i+1}</span></td><td><strong>${esc(x.who)}</strong></td><td>${esc(x.issue)}</td><td>${esc(x.fix)}</td></tr>`).join("")}</tbody></table></section>`:""}`;
+}
+
+/* ---------- opening the prepared audit ---------- */
+/* Live analysis is not connected. An unknown video gets this message, never made-up hazards. */
+const NOT_YET="This demo can't analyse new videos yet, so no hazards were checked or found. Use the Klang Jaya walk video to see a full audit.";
+function runAnalysis(){
+  const name=($("#rname").value||"").trim(),err=$("#recErr");
+  const fail=m=>{err.textContent=m;err.hidden=false;};
+  if(!pending)return fail("Choose a video or use the sample video first.");
+  if(!pending.real)return fail(NOT_YET);
+  if(!name)return fail("Give the route a name, like Station to mosque.");
+  if(!REC.a||!REC.b)return fail("Set both the start (A) and the end (B) on the map.");
+  if(Math.hypot(REC.a[0]-REC.b[0],REC.a[1]-REC.b[1])<30)return fail("Start and end are too close together. Move one of the pins.");
+  err.hidden=true;
+  const steps=["Recognising the walk","Loading the audit prepared earlier","Placing 13 hazards on the map"];
+  $("#prog").hidden=false;$('#recForm button[type=submit]').disabled=true;
+  let i=0;const draw=()=>{$("#psteps").innerHTML=steps.map((s,k)=>`<div class="step ${k<i?"done":k===i?"on":""}">${k<i?"✓":k===i?"•":"○"} ${s}</div>`).join("");$("#pbar").style.width=(i/steps.length*100)+"%";};
+  draw();
+  const tick=setInterval(()=>{i++;draw();if(i>=steps.length){clearInterval(tick);finish(name);}},650);
+}
+function finish(name){
+  notify(`Example audit opened for "${name}": 13 hazards on 2 routes, pinned on the map.`);
+  pending=null;REC={a:null,b:null,mode:"a",q:""};S.tab="walks";S.openRoute="r1";P.route=null;save();render();window.scrollTo(0,0);toast("Example audit: 13 hazards");
+}
+
+/* ---------- events ---------- */
+function openWatch(hid){const h=S.hazards.find(x=>x.id===hid);if(!h)return;
+  S.openRoute=h.route;S.tab=isAdmin()?"dash":"walks";P.route=h.route;P.pending=seekT(h);P.playing=false;save();render();
+  const pl=$("#player");if(pl)pl.scrollIntoView({block:"start"});}
+document.addEventListener("click",e=>{
+  const ddb=e.target.closest("[data-dd]");if(ddb){ddOpen(ddb);return;}
+  const ddp=e.target.closest("[data-ddpick]");if(ddp){const d=DD[ddp.dataset.ddpick];ddClose();if(d)d.pick(ddp.dataset.v);return;}
+  if(!e.target.closest(".dd-menu"))ddClose();
+  if(!e.target.closest(".msearch"))document.querySelectorAll(".mresults").forEach(r=>r.remove());
+  if(e.target.closest("#zoom")){closeZoom();return;}
+  const zi=e.target.closest(ZOOM_SEL);if(zi){openZoom(zi.currentSrc||zi.src,zi.alt);return;}
+  const mapHit=e.target.closest("#mapsvg");
+  if(mapHit&&dragMoved){dragMoved=false;return;}
+  const t=e.target.closest("[data-tab],[data-open],[data-sample],[data-mode],[data-pinfield],[data-arrive],[data-startwalk],[data-feed],[data-pbp],[data-snapwalk],[data-redeem],[data-buddy],[data-snapsample],[data-snappick],[data-react],[data-cmt],[data-follow],[data-act],[data-seek],[data-watch],[data-pin],[data-cluster],[data-rsel],[data-layer],[data-place],[data-pmode],[data-geo],#pp");if(!t)return;
+  if(t.id==="pp"){setPlaying(!P.playing);return;}
+  if(t.dataset.pmode){REC.mode=t.dataset.pmode;refreshPicker();return;}
+  if(t.dataset.geo){pickGeo(t);return;}
+  if(t.dataset.seek!=null){const pl=$("#player");if(pl){seek(+t.dataset.seek);if(t.closest(".hz,svg"))pl.scrollIntoView({behavior:"smooth",block:"center"});}return;}
+  if(t.dataset.watch){openWatch(t.dataset.watch);return;}
+  if(t.dataset.pin){S.sel={kind:"h",id:t.dataset.pin};refreshMap();return;}
+  if(t.dataset.rsel){S.sel={kind:"r",id:t.dataset.rsel};refreshMap();return;}
+  if(t.dataset.layer){S.layers[t.dataset.layer]=!S.layers[t.dataset.layer];t.setAttribute("aria-pressed",S.layers[t.dataset.layer]);save();refreshMap();return;}
+  if(t.dataset.place){const p=PLACES[t.dataset.place];mapSearch="";const r=$(".mresults");if(r)r.remove();$("#msearch").value="";zoomTo(p,18);toast(t.dataset.place);return;}
+  if(t.dataset.pbp){if(PB.state==="running")return;const c=PB.chosen,i=c.indexOf(t.dataset.pbp);if(i>=0)c.splice(i,1);else c.push(t.dataset.pbp);PB.state="idle";render();return;}
+  if(t.dataset.snapwalk){keepSnapDraft();SNAP.choice=t.dataset.snapwalk;SNAP.pinning=false;render();return;}
+  if(t.dataset.redeem){redeem(t.dataset.redeem);save();render();return;}
+  if(t.dataset.buddy){const b=S.buddy,i=b.indexOf(t.dataset.buddy);if(i>=0)b.splice(i,1);else{b.push(t.dataset.buddy);toast("You've joined. Meet at the station exit 5 minutes before.");}save();render();return;}
+  if(t.dataset.snappick){if(!SNAP)return;if(t.dataset.snappick==="none"){SNAP=null;render();toast("No hazard, so nothing was sent");return;}
+    const c=SNAP_CLASSES[+t.dataset.snappick];SNAP.result={...c,agency:agencyFor(c.type),manual:true};SNAP.stage="result";render();window.scrollTo(0,0);return;}
+  if(t.dataset.snapsample){const x=SNAP_SAMPLES[+t.dataset.snapsample];runSnap(x.img,{hint:x.type,name:x.img,size:0},hxy({route:x.at[0],t:x.at[1]}).map(Math.round));return;}
+  if(t.dataset.feed){S.feedFilter=t.dataset.feed;save();render();return;}
+  if(t.dataset.react){react(t.dataset.react,t.dataset.id);save();render();return;}
+  if(t.dataset.cmt){S.openCmt=S.openCmt===t.dataset.cmt?null:t.dataset.cmt;save();render();const i=$("#cmtText");if(i)i.focus();return;}
+  if(t.dataset.follow){const f=S.follow,i=f.indexOf(t.dataset.follow);if(i>=0){f.splice(i,1);toast("Unfollowed");}else{f.push(t.dataset.follow);toast("Following. You'll get a notification when its status changes.");}save();render();return;}
+  if(t.dataset.pinfield){const k=t.dataset.pinfield;S.nav.map=S.nav.map===k?false:k;REC={a:null,b:null,mode:k==="from"?"a":"b",q:""};save();render();return;}
+  if(t.dataset.mode){S.nav.modes[t.dataset.mode]=!S.nav.modes[t.dataset.mode];save();render();return;}
+  if(t.dataset.arrive){S.nav.arrive=t.dataset.arrive;save();render();return;}
+  if(t.dataset.startwalk){startWalk(t.dataset.startwalk);return;}
+  if(t.dataset.act==="closesheet"){if(t===e.target||t.tagName==="BUTTON")closeReportSheet();return;}
+  if(t.dataset.tab==="report"){openReportSheet();return;}
+  if(t.dataset.tab){if(t.dataset.tab==="map"||t.dataset.tab==="amap")MAINVIEW=null;S.tab=t.dataset.tab;S.openRoute=null;S.sel=null;save();render();window.scrollTo(0,0);return;}
+  if(t.dataset.sample){S.sampleIdx=t.dataset.sample;S.tab="sample";S.openRoute=null;save();render();window.scrollTo(0,0);return;}
+  if(t.dataset.open){S.openRoute=t.dataset.open;S.tab=isAdmin()?"dash":"walks";save();render();window.scrollTo(0,0);return;}
+  const a=t.dataset.act,id=t.dataset.id,h=id&&S.hazards.find(x=>x.id===id);
+  switch(a){
+    case "guest":S.user="resident";S.tab=null;S.openRoute=null;S.sel=null;save();render();window.scrollTo(0,0);toast("Continuing as guest");return;
+    case "showpass":{const i=$("#lgPass"),on=i.type==="password";i.type=on?"text":"password";t.setAttribute("aria-pressed",on);t.setAttribute("aria-label",on?"Hide password":"Show password");return;}
+    case "login":S.user=t.dataset.role;S.tab=null;S.openRoute=null;S.sel=null;MV={x:0,y:0,w:1000};break;
+    case "logout":S.user=null;S.tab=null;S.openRoute=null;P.playing=false;WALK=null;clearInterval(walkTimer);SNAP=null;toast("Logged out");break;
+    case "reset":S=seed();P={route:null,t:0,playing:false,raf:0,last:0};MV={x:0,y:0,w:1000};WALK=null;clearInterval(walkTimer);SNAP=null;FAREEDIT=false;MAINVIEW=null;LOGIN.role="resident";toast("App data reset");break;
+    case "back":S.openRoute=null;P.playing=false;break;
+    case "confirm":case "dispute":toggleConfirm(h,a);save();if($("#sheet")){refreshMap();return;}break;
+    case "approve":setStatus(h,"Approved");toast("Approved and added to the fix-first list");break;
+    case "reject":setStatus(h,"Rejected");toast("Rejected");break;
+    case "after":S.afterFor=id;save();render();{const p=$("#afterPanel");if(p)p.scrollIntoView({behavior:"smooth",block:"start"});}return;
+    case "closeAfter":S.afterFor=null;break;
+    case "sharewalk":if(WALK){WALK.share=!WALK.share;toast(WALK.share?"Sharing with "+S.prefs.family+". They'll know when you arrive.":"Stopped sharing");render();}return;
+    case "alertoff":S.alertOn=false;break;
+    case "alerton":S.alertOn=true;break;
+    case "editfare":FAREEDIT=true;render();{const i=$("#fareAmt");if(i){i.focus();i.select();}}return;
+    case "delfare":delete S.fares[t.dataset.key];toast("Fare removed. Estimates will be used for that trip.");break;
+    case "pbrun":runPrebuild();return;
+    case "snapretake":SNAP=null;break;
+    case "snaploc":keepSnapDraft();SNAP.pos=YOU.slice();SNAP.posName="My current location";SNAP.pinning=false;render();toast("Location from GPS");return;
+    case "snapstandalone":keepSnapDraft();SNAP.choice="pin";SNAP.pinning=true;REC={a:null,b:null,mode:"a",q:""};render();return;
+    case "snappin":keepSnapDraft();SNAP.pinning=!SNAP.pinning;REC={a:null,b:null,mode:"a",q:""};render();return;
+    case "finishwalk":if(WALK)WALK.dist=WALK.p.walkM;finishWalk();return;
+    case "navswap":[S.nav.from,S.nav.to]=[S.nav.to,S.nav.from];break;
+    case "navmapclose":S.nav.map=false;break;
+    case "block":{const u=S.users.find(x=>x.id===id);u.blocked=!u.blocked;toast(u.blocked?"User blocked":"User unblocked");break;}
+    case "sample":pending={name:"klangjaya_walk.mp4",url:null,real:true};$("#fileName").textContent=pending.name+" (the real Klang Jaya walk)";if(!$("#rname").value)$("#rname").value="LRT Klang Jaya to Masjid Jamek Cina Muslim Klang";$("#recErr").hidden=true;
+      if($("#g1").checked){REC.a=PLACES["LRT Klang Jaya (SA23)"].slice();REC.aName="LRT Klang Jaya (SA23)";REC.b=PLACES["Masjid Jamek Cina Muslim Klang"].slice();REC.bName="Masjid Jamek Cina Muslim Klang";REC.mode="b";refreshPicker();toast("Route traced from the video's GPS");}return;
+    case "pickloc":setPoint(YOU.slice(),"My current location");toast("Location from GPS");return;
+    case "locate":zoomTo(YOU,18);toast("Your location: outside LRT Klang Jaya");return;
+    default:return;
+  }
+  save();render();
+});
+document.addEventListener("change",e=>{
+  const el=e.target;
+  if(el.id==="vid"&&el.files[0]){const f=el.files[0];pending={name:f.name,url:URL.createObjectURL(f)};$("#fileName").textContent=f.name;$("#recErr").hidden=true;
+    /* only the exact Klang Jaya file has a prepared audit */
+    if(f.size===10570800){pending.real=true;$("#fileName").textContent=f.name+" (recognised: the Klang Jaya walk)";toast("Recognised the Klang Jaya walk");}
+    else{const e2=$("#recErr");e2.textContent=NOT_YET;e2.hidden=false;return;}
+    if($("#g1").checked&&!REC.a){REC.a=YOU.slice();REC.aName="My current location";REC.mode="b";refreshPicker();toast("Start read from GPS. Confirm the end point on the map.");}return;}
+  if(el.name==="gsrc"){toast(el.value==="gps"?"Start and end will come from the video's GPS":"Tap the map to pin the start and end");return;}
+  if(el.id==="pseek"){seek(+el.value);return;}
+  if(el.id==="navFrom"||el.id==="navTo"){const v=el.value.trim();S.nav[el.id==="navFrom"?"from":"to"]=resolvePlace(v)||v;save();render();return;}
+  if(el.id==="snapFile"&&el.files[0]){const f=el.files[0];shrinkPhoto(f).then(img=>runSnap(img,{name:f.name,size:f.size})).catch(()=>toast("That photo couldn't be read. Try another one."));return;}
+  if(el.name==="role"){LOGIN.role=el.value;const u=$("#lgUser").value;render();$("#lgUser").value=u;return;}
+  if(el.id==="prefFamily"){S.prefs.family=el.value.trim()||"Family";save();toast("Contact saved");return;}
+  if(el.id==="navArrive"){S.nav.arrive=el.value||"13:15";save();render();return;}
+  if(el.dataset.status){const h=S.hazards.find(x=>x.id===el.dataset.status);setStatus(h,el.value);save();render();toast("Status updated, residents notified");}
+});
+document.addEventListener("input",e=>{
+  const el=e.target;
+  if(el.id==="pseek"){seek(+el.value);}
+  if(el.id==="rname"){const er=$("#recErr");if(er)er.hidden=true;}
+  if(el.id==="psearch"){geoSearch(el,"pick");}
+  if(el.id==="snapWalkQ"&&SNAP){SNAP.q=el.value;const l=$("#snapWalks");if(l)l.innerHTML=snapWalkList();}
+  if(el.id==="note")$("#ncount").textContent=el.value.length+"/500";
+  if(el.id==="msearch"){geoSearch(el,"main");}
+});
+document.addEventListener("submit",e=>{e.preventDefault();
+  if(e.target.id==="loginForm"){signIn();return;}
+  if(e.target.id==="fareForm"){const v=parseFloat($("#fareAmt").value),w=S.lastWalk;if(!isFinite(v)||v<0||!w){toast("Enter the fare in RM, like 7.50");return;}
+    const amt=Math.round(v*100)/100;S.fares[fareKey(w.from,w.to)]=amt;w.rm=amt;w.fareOwn=true;const e2=S.walksLog.find(x=>x.id===w.id);if(e2){e2.rm=amt;e2.fareOwn=true;}
+    FAREEDIT=false;save();render();toast("Saved. WalkLens will use RM "+amt.toFixed(2)+" for this trip.");return;}
+  if(e.target.id==="snapForm"){sendSnap();return;}
+  if(e.target.id==="cmtForm"){const h=S.hazards.find(x=>x.id===e.target.dataset.id),v=$("#cmtText").value.trim();if(!h||!v)return;
+    h.comments.push({who:"Aiman Zulkifli",text:v,at:isoDay(0)});if(!S.mine.rewarded.includes("cmt"+h.id)){S.mine.rewarded.push("cmt"+h.id);addPoints(2,"Commented on a report");}save();render();toast("Comment posted");return;}if(e.target.id==="recForm")runAnalysis();});
+
+render();
+})();
+</script>
+</body></html>
